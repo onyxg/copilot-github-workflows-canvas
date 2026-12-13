@@ -15,6 +15,8 @@
     --wa-font-family-body: var(--app-font-sans);
     --wa-font-family-heading: var(--app-font-sans);
     --wa-font-family-code: var(--app-font-mono);
+    /* 15px base, so Web Awesome's small controls land on 13px like the body. */
+    --wa-font-size-scale: 0.9375;
 }
 
 /* Follow the app's theme tokens when the host provides them. */
@@ -39,8 +41,8 @@ body {
     background: var(--background-color-default, var(--wa-color-surface-default));
     color: var(--text-color-default, var(--wa-color-text-normal));
     font-family: var(--app-font-sans);
-    font-size: var(--text-body-medium, 0.875rem);
-    line-height: var(--leading-body-medium, 1.4285);
+    font-size: var(--text-body-ui, 0.8125rem);
+    line-height: var(--leading-body-ui, 1.25rem);
 }
 
 h1, h2 { margin: 0; font-weight: var(--font-weight-semibold, 600); }
