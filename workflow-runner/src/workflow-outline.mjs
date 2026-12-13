@@ -12,7 +12,6 @@ const SECTION_KINDS = {
     permissions: "permissions",
     env: "env",
     defaults: "defaults",
-    concurrency: "concurrency",
     jobs: "jobs",
 };
 const FILTER_KEYS = new Set(["branches", "branches-ignore", "tags", "tags-ignore", "paths", "paths-ignore", "types", "workflows"]);
@@ -21,7 +20,7 @@ const FILTER_KEYS = new Set(["branches", "branches-ignore", "tags", "tags-ignore
  * @typedef {{ label: string, detail: string|null, kind: string, line: number, endLine: number, children: OutlineItem[] }} OutlineItem
  * @param {string} source workflow YAML
  * @param {{ risks?: boolean, filePath?: string|null }} [options] set risks: false for non-workflow files (e.g. dependabot.yml)
- * @returns {{ outline: OutlineItem[], errors: Array<{ message: string, line: number|null }>, lineCount: number, risks: import("./workflow-risks.mjs").WorkflowRisk[] }}
+ * @returns {{ outline: OutlineItem[], errors: Array<{ message: string, line: number|null }>, lineCount: number, risks: import("./workflow-risks.mjs").WorkflowRisk[], passes: OutlineItem[] }}
  */
 export function buildWorkflowOutline(source, { risks = true, filePath = null } = {}) {
     const text = String(source ?? "");
@@ -125,14 +124,22 @@ export function buildWorkflowOutline(source, { risks = true, filePath = null } =
     }
 
     const riskList = risks ? findWorkflowRisks(doc, { lineAt, filePath }) : [];
-    const outline = pairs(doc.contents).map((pair) => {
+    // Checks the workflow satisfies are listed separately from the outline (e.g. a concurrency group).
+    const passes = [];
+    const outline = pairs(doc.contents).flatMap((pair) => {
         const key = keyText(pair.key);
+        if (key === "concurrency") {
+            const group = summarize(pair.value) ?? summarize(get(pair.value, "group"));
+            passes.push({ ...item("Runs won't overlap", "pass", pair.key, pair.value, { detail: group }),
+                title: "A concurrency group stops runs of this workflow from overlapping." });
+            return [];
+        }
         if (key === "on") return triggers(pair);
         if (key === "jobs") return jobs(pair);
-        return generic(pair, SECTION_KINDS[key] ?? "key", key === "permissions" || key === "env" || key === "defaults" || key === "concurrency" ? 2 : 0);
+        return [generic(pair, SECTION_KINDS[key] ?? "key", key === "permissions" || key === "env" || key === "defaults" ? 2 : 0)];
     });
 
-    return { outline, errors, lineCount, risks: riskList };
+    return { outline, errors, lineCount, risks: riskList, passes };
 }
 
 function keyText(key) {

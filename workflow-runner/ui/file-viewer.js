@@ -21,6 +21,8 @@ const KIND_ICONS = {
     risks: [{ d: "M8 1.5 2.5 3.5v4c0 3.5 2.4 5.9 5.5 7 3.1-1.1 5.5-3.5 5.5-7v-4z", fill: "none", stroke: "currentColor", "stroke-width": "1.3", "stroke-linejoin": "round" }],
     "risk-danger": [{ d: "M8 2 1.5 13.5h13zM8 6.5v3.5M8 11.75v.5", fill: "none", stroke: "currentColor", "stroke-width": "1.3", "stroke-linejoin": "round", "stroke-linecap": "round" }],
     "risk-warning": [{ d: "M8 2 1.5 13.5h13zM8 6.5v3.5M8 11.75v.5", fill: "none", stroke: "currentColor", "stroke-width": "1.3", "stroke-linejoin": "round", "stroke-linecap": "round" }],
+    passes: [{ tag: "circle", cx: "8", cy: "8", r: "6", fill: "none", stroke: "currentColor", "stroke-width": "1.3" }, { d: "M5.25 8.25 7.25 10.25 10.75 6", fill: "none", stroke: "currentColor", "stroke-width": "1.4", "stroke-linecap": "round", "stroke-linejoin": "round" }],
+    pass: [{ d: "M3 8.5 6.5 12 13 4.5", fill: "none", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" }],
     "risk-info": [{ tag: "circle", cx: "8", cy: "8", r: "6", fill: "none", stroke: "currentColor", "stroke-width": "1.3" }, { d: "M8 7.25v4M8 4.75v.5", fill: "none", stroke: "currentColor", "stroke-width": "1.4", "stroke-linecap": "round" }],
 };
 
@@ -116,7 +118,10 @@ export function openWorkflowFile({ repo, workflow, filePath = workflow.path, not
             }
         }
 
-        const nodes = [...riskGroup(file.risks), ...file.outline];
+        const passed = file.passes?.length
+            ? [{ label: "Passed", detail: `${file.passes.length}`, kind: "passes", line: file.passes[0].line, endLine: file.passes[0].endLine, children: file.passes }]
+            : [];
+        const nodes = [...riskGroup(file.risks), ...passed, ...file.outline];
         const outline = nodes.length
             ? h("ul", { class: "fv-tree", role: "tree" }, nodes.map((node) => outlineNode(node, 0)))
             : h("p", { class: "muted small fv-empty" }, "No outline available.");

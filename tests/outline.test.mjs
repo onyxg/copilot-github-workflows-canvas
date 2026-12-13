@@ -65,11 +65,18 @@ describe("buildWorkflowOutline", () => {
             ["on", "triggers", 4],
             ["permissions", "permissions", 17],
             ["env", "env", 21],
-            ["concurrency", "concurrency", 24],
             ["jobs", "jobs", 28],
         ]);
         assert.deepEqual(errors, []);
         assert.equal(lineCount, 47);
+    });
+
+    test("moves concurrency out of the outline into passed checks", () => {
+        const { passes } = buildWorkflowOutline(SOURCE);
+        assert.deepEqual(passes.map((item) => [item.label, item.detail, item.kind, item.line, item.endLine]), [
+            ["Runs won't overlap", "release", "pass", 24, 26],
+        ]);
+        assert.deepEqual(buildWorkflowOutline("concurrency: deploy\n").passes[0].detail, "deploy");
     });
 
     test("summarises scalar values as details", () => {
@@ -98,7 +105,7 @@ describe("buildWorkflowOutline", () => {
     });
 
     test("labels jobs by name and keeps the job id as detail", () => {
-        const jobs = outline[6];
+        const jobs = outline[5];
         assert.equal(jobs.detail, "2");
         assert.deepEqual(jobs.children.map((job) => [job.label, job.detail, job.line]), [
             ["Build and test", "build", 29],
@@ -132,7 +139,7 @@ describe("buildWorkflowOutline", () => {
     });
 
     test("handles empty and non-mapping documents", () => {
-        assert.deepEqual(buildWorkflowOutline(""), { outline: [], errors: [], lineCount: 0, risks: [] });
+        assert.deepEqual(buildWorkflowOutline(""), { outline: [], errors: [], lineCount: 0, risks: [], passes: [] });
         assert.deepEqual(buildWorkflowOutline("- just\n- a list\n").outline, []);
     });
 
