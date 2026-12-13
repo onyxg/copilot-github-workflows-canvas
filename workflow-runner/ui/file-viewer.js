@@ -45,6 +45,13 @@ export async function copyText(text) {
     }
 }
 
+// Outline starts open; the choice is remembered until the page reloads.
+let outlineOpen = true;
+
+function outlinePanelIcon() {
+    return svg("0 0 16 16", [{ d: "M1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25V2.75C0 1.784.784 1 1.75 1ZM1.5 2.75v10.5c0 .138.112.25.25.25H5v-11H1.75a.25.25 0 0 0-.25.25ZM6.5 13.5h7.75a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25H6.5Z" }]);
+}
+
 export function openWorkflowFile({ repo, workflow, filePath = workflow.path, notify }) {
     const repoPath = `${repo}/${filePath}`;
     const blobUrl = `https://github.com/${repo}/blob/HEAD/${filePath}`;
@@ -124,12 +131,22 @@ export function openWorkflowFile({ repo, workflow, filePath = workflow.path, not
                 file.errors.map((error) => (error.line ? `line ${error.line}: ${error.message}` : error.message)).join("; "))
             : null;
 
-        replace(body,
-            h("div", { class: "fv-main" }, scroller),
-            h("aside", { class: "fv-outline" },
-                h("div", { class: "fv-outline-head" }, "Outline", h("span", { class: "muted small" }, `${lines.length} lines`)),
-                errors,
-                outline),
-        );
+        const toggle = h("button", { class: "icon-btn fv-outline-toggle", type: "button", "on:click": () => setOutlineOpen(!outlineOpen) }, outlinePanelIcon());
+        const aside = h("aside", { class: "fv-outline" },
+            h("div", { class: "fv-outline-head" },
+                toggle,
+                h("span", { class: "fv-outline-title" }, "Outline"),
+                h("span", { class: "muted small fv-outline-count" }, `${lines.length} lines`)),
+            h("div", { class: "fv-outline-content" }, errors, outline));
+        function setOutlineOpen(open) {
+            outlineOpen = open;
+            body.classList.toggle("outline-collapsed", !open);
+            const label = open ? "Collapse outline" : "Expand outline";
+            toggle.title = label;
+            toggle.setAttribute("aria-label", label);
+            toggle.setAttribute("aria-expanded", String(open));
+        }
+        setOutlineOpen(outlineOpen);
+        replace(body, aside, h("div", { class: "fv-main" }, scroller));
     }
 }
