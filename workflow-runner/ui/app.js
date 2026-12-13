@@ -2,7 +2,7 @@
 import { api, openEvents } from "./api.js";
 import { createDebugPanel } from "./debug.js";
 import { openDispatchDialog } from "./dispatch.js";
-import { copyIcon, copyText, externalIcon, openWorkflowFile } from "./file-viewer.js";
+import { copyIcon, copyText, externalIcon, openWorkflowFile, shortPath } from "./file-viewer.js";
 import { between, debounce, formatDuration, h, relativeTime, replace, svg } from "./dom.js";
 import { renderLog } from "./logs.js";
 import { createRepoPicker } from "./repo-picker.js";
@@ -371,7 +371,7 @@ function filePathLine(workflow, filePath, prefix) {
     const repoPath = `${state.repo}/${filePath}`;
     return h("div", { class: "path-line" },
         prefix ?? null,
-        h("button", { class: "path-link mono small", type: "button", title: "View file", "on:click": () => openWorkflowFile({ repo: state.repo, workflow, filePath, notify }) }, filePath),
+        h("button", { class: "path-link mono small", type: "button", title: `View ${filePath}`, "on:click": () => openWorkflowFile({ repo: state.repo, workflow, filePath, notify }) }, shortPath(filePath)),
         h("button", { class: "icon-btn", type: "button", title: `Copy ${repoPath}`, "aria-label": "Copy repository path", "on:click": async () => {
             notify((await copyText(repoPath)) ? `Copied ${repoPath}` : "Copy failed");
         } }, copyIcon()),

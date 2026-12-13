@@ -52,12 +52,17 @@ function outlinePanelIcon() {
     return svg("0 0 16 16", [{ d: "M1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25V2.75C0 1.784.784 1 1.75 1ZM1.5 2.75v10.5c0 .138.112.25.25.25H5v-11H1.75a.25.25 0 0 0-.25.25ZM6.5 13.5h7.75a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25H6.5Z" }]);
 }
 
+// Every workflow and config lives under .github/, so show the shorter path.
+export function shortPath(filePath) {
+    return filePath.replace(/^\.github\/(workflows\/)?/, "");
+}
+
 export function openWorkflowFile({ repo, workflow, filePath = workflow.path, notify }) {
     const repoPath = `${repo}/${filePath}`;
     const blobUrl = `https://github.com/${repo}/blob/HEAD/${filePath}`;
     const body = h("div", { class: "fv-body" }, h("div", { class: "fv-loading" }, h("wa-spinner"), " Loading workflow file…"));
     const label = h("div", { slot: "label", class: "fv-title" },
-        h("span", { class: "mono" }, filePath),
+        h("span", { class: "mono", title: filePath }, shortPath(filePath)),
         h("wa-button", { size: "s", appearance: "plain", title: "Copy repository path", "on:click": async () => {
             notify?.((await copyText(repoPath)) ? `Copied ${repoPath}` : "Copy failed", "neutral");
         } }, copyIcon()),
