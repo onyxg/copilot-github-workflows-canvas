@@ -260,6 +260,7 @@ body.resizing-sidebar .splitter::before {
     line-height: 16px;
     color: var(--text-color-muted, var(--wa-color-text-quiet));
 }
+.trigger-badge.trigger-pr { background: #8250df; border-color: #8250df; color: #fff; }
 .nav-item .trigger-badge + .trigger-badge { margin-left: -4px; }
 
 .main { overflow: auto; padding: var(--gap) 24px 32px; outline: none; }

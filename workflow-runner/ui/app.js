@@ -182,7 +182,7 @@ async function loadTriggers(repo, initiator) {
 }
 
 const TRIGGER_LABELS = [
-    [["pull_request", "pull_request_target"], "PR", "Runs on pull requests"],
+    [["pull_request", "pull_request_target"], "PR", "Runs on pull requests", "pr"],
     [["push"], "Push", "Runs on push"],
     [["schedule"], "Cron", "Runs on a schedule"],
     [["workflow_dispatch"], "Manual", "Can be run manually"],
@@ -194,7 +194,7 @@ function triggerBadges(workflow) {
     if (!events?.length) return null;
     return TRIGGER_LABELS
         .filter(([keys]) => keys.some((key) => events.includes(key)))
-        .map(([, label, title]) => h("span", { class: "trigger-badge", title }, label));
+        .map(([, label, title, kind]) => h("span", { class: ["trigger-badge", kind && `trigger-${kind}`], title }, label));
 }
 
 function renderSidebar() {
