@@ -82,6 +82,7 @@ button.link:hover { color: var(--wa-color-brand-on-quiet, #0969da); text-decorat
 }
 .brand { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .brand-icon { display: inline-flex; color: var(--text-color-muted, var(--wa-color-text-quiet)); }
+.repo-button { margin-inline-start: 12px; }
 .repo-button::part(label) { font-weight: 600; }
 .repo-button::part(base) { background: #1f2328; border-color: #1f2328; color: #fff; }
 .repo-button::part(base):hover { background: #32383f; border-color: #32383f; }
