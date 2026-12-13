@@ -5,6 +5,7 @@ import { openDispatchDialog } from "./dispatch.js";
 import { copyIcon, copyText, externalIcon, openWorkflowFile } from "./file-viewer.js";
 import { between, debounce, formatDuration, h, relativeTime, replace, svg } from "./dom.js";
 import { renderLog } from "./logs.js";
+import { createRepoPicker } from "./repo-picker.js";
 import { createSplitter } from "./splitter.js";
 import { isActive, statusIcon, statusLabel } from "./status.js";
 import { syncTheme } from "./theme.js";
@@ -33,7 +34,11 @@ let renderToken = 0;
 
 // ---------- Shell ----------
 
-const repoButton = h("wa-button", { appearance: "plain", size: "s", class: "repo-button", "with-caret": true, "on:click": () => openRepoPicker() }, "Select repository");
+const repoPicker = createRepoPicker({
+    onChoose: async (repo) => (await setRepo(repo)) && renderMain("repo switch"),
+    getRecent: () => state.recentRepos,
+    notify: (message, variant) => notify(message, variant),
+});
 const refreshButton = h("wa-button", {
     appearance: "plain", size: "s", class: "icon-button", title: "Refresh", "aria-label": "Refresh",
     "on:click": () => refresh("refresh button"),
@@ -41,20 +46,13 @@ const refreshButton = h("wa-button", {
     { d: "M13.25 8a5.25 5.25 0 1 1-1.54-3.71", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round" },
     { d: "M13.5 2.25v3h-3", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" },
 ], { size: 18 }));
-const debugBadge = h("span", { class: "debug-badge", hidden: true });
-const menuBadge = h("span", { class: "menu-badge", hidden: true, "aria-hidden": "true" });
-const debugItem = h("wa-dropdown-item", { type: "checkbox", value: "debug" },
-    "Network debug",
-    h("span", { slot: "details", class: "muted small" }, "Ctrl/⌘+Shift+D"),
-    debugBadge);
-const menu = h("wa-dropdown", { class: "app-menu", placement: "bottom-start" },
-    h("wa-button", { slot: "trigger", appearance: "plain", size: "s", class: "icon-button", title: "Menu", "aria-label": "Menu" },
-        svg("0 0 16 16", [{ d: "M2.5 4h11M2.5 8h11M2.5 12h11", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round" }], { size: 18 }),
-        menuBadge),
-    debugItem);
-menu.addEventListener("wa-select", (event) => {
-    if (event.detail.item === debugItem) debug.toggle();
-});
+const debugBadge = h("span", { class: "menu-badge", hidden: true, "aria-hidden": "true" });
+const debugButton = h("wa-button", {
+    appearance: "plain", size: "s", class: "icon-button debug-button", title: "Network debug (Ctrl/⌘+Shift+D)", "aria-label": "Network debug",
+    "aria-pressed": "false", "on:click": () => { debug.toggle(); syncDebugButton(); },
+}, svg("0 0 16 16", [
+    { d: "M4.72.22a.75.75 0 0 1 1.06 0l1 .999a3.488 3.488 0 0 1 2.441 0l.999-1a.748.748 0 0 1 1.265.332.75.75 0 0 1-.205.729l-.775.776c.616.63.995 1.493.995 2.444v.327c0 .1-.009.197-.025.292.408.14.764.392 1.029.722l1.968-.787a.75.75 0 0 1 .556 1.392L13 7.258V9h2.25a.75.75 0 0 1 0 1.5H13v.5c0 .409-.049.806-.141 1.186l2.17.868a.75.75 0 0 1-.557 1.392l-2.184-.873A4.997 4.997 0 0 1 8 16a4.997 4.997 0 0 1-4.288-2.427l-2.183.873a.75.75 0 0 1-.558-1.392l2.17-.868A5.036 5.036 0 0 1 3 11v-.5H.75a.75.75 0 0 1 0-1.5H3V7.258L.971 6.446a.75.75 0 0 1 .558-1.392l1.967.787c.265-.33.62-.583 1.03-.722a1.677 1.677 0 0 1-.026-.292V4.5c0-.951.38-1.814.995-2.444L4.72 1.28a.75.75 0 0 1 0-1.06Zm.53 6.28a.75.75 0 0 0-.75.75V11a3.5 3.5 0 1 0 7 0V7.25a.75.75 0 0 0-.75-.75ZM6.173 5h3.654A.172.172 0 0 0 10 4.827V4.5a2 2 0 1 0-4 0v.327c0 .096.077.173.173.173Z", fill: "currentColor" },
+], { size: 18 }), debugBadge);
 
 const sidebar = h("nav", { class: "sidebar", "aria-label": "Workflows" });
 const main = h("main", { class: "main", tabindex: "-1" });
@@ -66,22 +64,24 @@ layout.append(splitter.element);
 
 replace(document.body,
     h("header", { class: "topbar" },
-        menu,
-        h("span", { class: "topbar-divider", role: "separator", "aria-orientation": "vertical" }),
         h("span", { class: "brand" }, playIcon(), "Actions"),
-        repoButton,
+        repoPicker.element,
         h("span", { class: "spacer" }),
         refreshButton,
+        debugButton,
     ),
+    repoPicker.popover,
     layout,
     dock,
     toasts,
 );
 
 const debug = createDebugPanel(dock);
-const syncDebugButton = () => (debugItem.checked = debug.visible);
+const syncDebugButton = () => {
+    debugButton.classList.toggle("active", debug.visible);
+    debugButton.setAttribute("aria-pressed", String(debug.visible));
+};
 document.addEventListener("debug-visibility", () => setTimeout(syncDebugButton));
-menu.addEventListener("wa-select", () => setTimeout(syncDebugButton));
 
 document.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "d") {
@@ -144,7 +144,7 @@ async function setRepo(repo, initiator = "repo switch") {
         replace(main, errorBlock(error, () => setRepo(repo, initiator)));
         return false;
     }
-    replace(repoButton, state.repo);
+    repoPicker.setRepo(state.repo);
     state.workflowId = null;
     state.runId = null;
     state.page = 1;
@@ -220,7 +220,7 @@ async function renderMain(initiator, { quiet = false } = {}) {
         replace(main, h("div", { class: "blank" },
             h("h2", {}, "No repository selected"),
             h("p", { class: "muted" }, "Pick a repository to view its workflows and runs."),
-            h("wa-button", { variant: "brand", "on:click": () => openRepoPicker() }, "Select repository")));
+            h("wa-button", { variant: "brand", "on:click": () => repoPicker.open() }, "Select repository")));
         return;
     }
     if (state.runId) return renderRun(token, initiator, quiet);
@@ -505,60 +505,13 @@ function paintLog(logBox) {
     else logBox.scrollTop = restore.top;
 }
 
-// ---------- Repository picker ----------
-
-async function openRepoPicker() {
-    const input = h("wa-input", { placeholder: "owner/name", label: "Repository", value: state.repo ?? "", autofocus: true });
-    const list = h("div", { class: "repo-list" }, loading("Loading your repositories…"));
-    const go = h("wa-button", { slot: "footer", variant: "brand" }, "Open");
-    const dialog = h("wa-dialog", { label: "Switch repository", "light-dismiss": true },
-        input, list,
-        h("wa-button", { slot: "footer", appearance: "plain", "data-dialog": "close" }, "Cancel"), go);
-    dialog.addEventListener("wa-after-hide", (event) => event.target === dialog && dialog.remove());
-    document.body.append(dialog);
-    requestAnimationFrame(() => (dialog.open = true));
-
-    const choose = async (repo) => {
-        const value = (repo ?? "").trim();
-        if (!/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(value)) {
-            notify("Enter a repository as owner/name.", "warning");
-            return;
-        }
-        dialog.open = false;
-        if (await setRepo(value)) renderMain("repo switch");
-    };
-    go.addEventListener("click", () => choose(input.value));
-    input.addEventListener("keydown", (event) => event.key === "Enter" && choose(input.value));
-
-    let repos = [];
-    const paint = () => {
-        const needle = (input.value ?? "").toLowerCase();
-        const recent = state.recentRepos.filter((r) => r.toLowerCase().includes(needle));
-        const others = repos.filter((r) => !state.recentRepos.includes(r.fullName) && r.fullName.toLowerCase().includes(needle)).slice(0, 50);
-        const option = (name, extra) => h("button", { class: "repo-option", "on:click": () => choose(name) }, h("span", {}, name), extra);
-        replace(list,
-            recent.length ? [h("div", { class: "sidebar-section" }, "Recent"), recent.map((name) => option(name))] : null,
-            others.length ? [h("div", { class: "sidebar-section" }, "Your repositories"), others.map((r) => option(r.fullName, r.private ? h("wa-badge", { variant: "neutral", appearance: "outlined" }, "Private") : null))] : null,
-            !recent.length && !others.length ? h("p", { class: "muted small" }, "No matches. Press Enter to open the typed repository.") : null,
-        );
-    };
-    input.addEventListener("input", paint);
-    try {
-        repos = (await api.get("/api/repos", {}, "repo picker")).repos;
-    } catch (error) {
-        list.prepend(errorBlock(error));
-    }
-    paint();
-}
-
 // ---------- Agent commands & debug stream ----------
 
 openEvents({
     debug: (event) => {
         debug.onEvent(event);
         const pending = debug.pendingCount();
-        debugBadge.hidden = menuBadge.hidden = pending === 0;
-        debugBadge.textContent = String(pending);
+        debugBadge.hidden = pending === 0;
     },
     command: async (command) => {
         if (command.repo && command.repo !== state.repo && !(await setRepo(command.repo, "agent"))) return;
@@ -580,10 +533,11 @@ openEvents({
     }
     state.recentRepos = context.recentRepos ?? [];
     splitter.restore(context.layout);
+    repoPicker.refresh();
     if (!context.repo) {
         replace(sidebar);
         renderMain("boot");
-        openRepoPicker();
+        repoPicker.open();
         return;
     }
     if (!(await setRepo(context.repo, "boot"))) return;
