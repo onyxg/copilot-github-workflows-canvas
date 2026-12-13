@@ -6,7 +6,7 @@ import { after, before, describe, test } from "node:test";
 
 import { redact } from "../workflow-runner/src/debug.mjs";
 import { normalizeLayout, readPrefs, rememberRepo, saveLayout } from "../workflow-runner/src/prefs.mjs";
-import { parseDispatchInputs } from "../workflow-runner/src/workflow-inputs.mjs";
+import { parseDispatchInputs, parseTriggers } from "../workflow-runner/src/workflow-inputs.mjs";
 import { managedConfigCandidates, validateRef, validateRepo } from "../workflow-runner/src/workflows.mjs";
 
 describe("validateRepo", () => {
@@ -21,6 +21,18 @@ describe("validateRef", () => {
     for (const bad of ["", "-rf", "a..b", "a b", "a:b", "a~1"]) {
         test(`rejects ${JSON.stringify(bad)}`, () => assert.throws(() => validateRef(bad)));
     }
+});
+
+describe("parseTriggers", () => {
+    test("reads map, list and string forms of on:", () => {
+        assert.deepEqual(parseTriggers("on:\n  pull_request:\n  push:\n    branches: [main]\n"), ["pull_request", "push"]);
+        assert.deepEqual(parseTriggers("on: [push, workflow_dispatch]\n"), ["push", "workflow_dispatch"]);
+        assert.deepEqual(parseTriggers("on: schedule\n"), ["schedule"]);
+    });
+
+    test("returns no triggers for invalid YAML", () => {
+        assert.deepEqual(parseTriggers("on: [unclosed\n"), []);
+    });
 });
 
 describe("parseDispatchInputs", () => {

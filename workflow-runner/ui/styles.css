@@ -250,6 +250,17 @@ body.resizing-sidebar .splitter::before {
 .nav-item.disabled .nav-label { color: var(--text-color-muted, var(--wa-color-text-quiet)); }
 .nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-item wa-badge { font-size: 10px; }
+.trigger-badge {
+    flex: none;
+    padding: 0 5px;
+    border: 1px solid var(--border-color-default, var(--wa-color-surface-border));
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 16px;
+    color: var(--text-color-muted, var(--wa-color-text-quiet));
+}
+.nav-item .trigger-badge + .trigger-badge { margin-left: -4px; }
 
 .main { overflow: auto; padding: var(--gap) 24px 32px; outline: none; }
 

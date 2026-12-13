@@ -20,6 +20,10 @@ const fixtures = {
         total_count: 2,
         workflows: [workflow(2, "Deploy", "disabled_manually"), workflow(1, "CI", "active")],
     },
+    "graphql": { data: { repository: { object: { entries: [
+        { path: ".github/workflows/1.yml", object: { text: ciYaml } },
+        { path: ".github/workflows/README.md", object: { text: "docs" } },
+    ] } } } },
     "repos/octo/demo/actions/runs": {
         total_count: 1,
         workflow_runs: [{ id: 99, name: "CI", display_title: "Fix bug", run_number: 7, status: "completed", conclusion: "success", workflow_id: 1, head_branch: "main", event: "push" }],

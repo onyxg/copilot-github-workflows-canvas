@@ -12,7 +12,7 @@ import { clearEntries, listEntries, subscribe } from "./debug.mjs";
 import { GhError } from "./github.mjs";
 import { readPrefs, rememberRepo, saveLayout } from "./prefs.mjs";
 import {
-    ValidationError, dispatchWorkflow, getDispatchForm, getJobLog, getRepo, getRun, getWorkflowConfig,
+    ValidationError, dispatchWorkflow, getDispatchForm, getJobLog, getRepo, getRun, getWorkflowConfig, getWorkflowTriggers,
     getWorkflowFile, listRepos, listRuns,
     listWorkflows, validateRepo,
 } from "./workflows.mjs";
@@ -158,6 +158,8 @@ export async function startCanvasServer({ instanceId, initial, log }) {
                 return sendJson(res, 200, await getWorkflowFile(
                     params.get("repo"), params.get("workflow"), params.get("ref") || undefined, { initiator },
                 ));
+            case "GET /api/workflow-triggers":
+                return sendJson(res, 200, await getWorkflowTriggers(params.get("repo"), { initiator }));
             case "GET /api/workflow-config":
                 return sendJson(res, 200, await getWorkflowConfig(params.get("repo"), params.get("workflow"), { initiator }));
             case "GET /api/dispatch-form":

@@ -2,7 +2,7 @@
 // here before they are placed into a REST path or query string.
 
 import { ghApi, GhError } from "./github.mjs";
-import { parseDispatchInputs } from "./workflow-inputs.mjs";
+import { parseDispatchInputs, parseTriggers } from "./workflow-inputs.mjs";
 import { buildWorkflowOutline } from "./workflow-outline.mjs";
 
 const RUN_STATUSES = new Set([
@@ -234,6 +234,28 @@ async function resolveWorkflowSource(repoPath, workflow, ref, initiator) {
         if (content) return { filePath, managed: true, content };
     }
     return { filePath: null, managed: true, content: null };
+}
+
+const TRIGGERS_QUERY = `query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    object(expression: "HEAD:.github/workflows") {
+      ... on Tree { entries { path object { ... on Blob { text } } } }
+    }
+  }
+}`;
+
+// Reads every workflow file in one GraphQL call and returns { [path]: events[] }.
+export async function getWorkflowTriggers(repo, { initiator } = {}) {
+    const path = validateRepo(repo);
+    const [owner, name] = path.split("/");
+    const data = await ghApi("graphql", { method: "POST", body: { query: TRIGGERS_QUERY, variables: { owner, name } }, initiator });
+    const triggers = {};
+    for (const entry of data?.data?.repository?.object?.entries ?? []) {
+        if (/\.ya?ml$/.test(entry.path) && typeof entry.object?.text === "string") {
+            triggers[entry.path] = parseTriggers(entry.object.text);
+        }
+    }
+    return { triggers };
 }
 
 export async function getWorkflowConfig(repo, workflowId, { initiator } = {}) {

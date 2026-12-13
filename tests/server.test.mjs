@@ -62,6 +62,11 @@ describe("canvas server", () => {
         assert.deepEqual(workflows.map((w) => [w.name, w.state]), [["CI", "active"], ["Deploy", "disabled_manually"]]);
     });
 
+    test("reads workflow triggers in one GraphQL call", async () => {
+        const { triggers } = await (await api("/api/workflow-triggers?repo=octo/demo")).json();
+        assert.deepEqual(triggers, { ".github/workflows/1.yml": ["push"] });
+    });
+
     test("lists runs via gh", async () => {
         const body = await (await api("/api/runs?repo=octo/demo")).json();
         assert.equal(body.totalCount, 1);
