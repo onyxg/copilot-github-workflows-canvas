@@ -18,7 +18,18 @@ const KIND_ICONS = {
     step: [{ d: "M5 4l4 4-4 4", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }],
     permissions: [{ d: "M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3.5 7h9v6.5h-9z", fill: "none", stroke: "currentColor", "stroke-width": "1.3" }],
     env: [{ d: "M5 3.5 2 8l3 4.5M11 3.5 14 8l-3 4.5", fill: "none", stroke: "currentColor", "stroke-width": "1.3", "stroke-linecap": "round" }],
+    risks: [{ d: "M8 1.5 2.5 3.5v4c0 3.5 2.4 5.9 5.5 7 3.1-1.1 5.5-3.5 5.5-7v-4z", fill: "none", stroke: "currentColor", "stroke-width": "1.3", "stroke-linejoin": "round" }],
+    "risk-danger": [{ d: "M8 2 1.5 13.5h13zM8 6.5v3.5M8 11.75v.5", fill: "none", stroke: "currentColor", "stroke-width": "1.3", "stroke-linejoin": "round", "stroke-linecap": "round" }],
+    "risk-warning": [{ d: "M8 2 1.5 13.5h13zM8 6.5v3.5M8 11.75v.5", fill: "none", stroke: "currentColor", "stroke-width": "1.3", "stroke-linejoin": "round", "stroke-linecap": "round" }],
+    "risk-info": [{ tag: "circle", cx: "8", cy: "8", r: "6", fill: "none", stroke: "currentColor", "stroke-width": "1.3" }, { d: "M8 7.25v4M8 4.75v.5", fill: "none", stroke: "currentColor", "stroke-width": "1.4", "stroke-linecap": "round" }],
 };
+
+/** Turn lint findings into an outline group so they share the tree's click-to-highlight behaviour. */
+function riskGroup(risks) {
+    if (!risks?.length) return [];
+    const children = risks.map((risk) => ({ ...risk, kind: `risk-${risk.severity}`, title: risk.message, children: [] }));
+    return [{ label: "Risks", detail: `${risks.length}`, kind: "risks", line: children[0].line, endLine: children[0].endLine, children }];
+}
 const DEFAULT_ICON = [{ d: "M3 5h10M3 8h10M3 11h6", fill: "none", stroke: "currentColor", "stroke-width": "1.3", "stroke-linecap": "round" }];
 
 export const copyIcon = () => svg("0 0 16 16", [
@@ -105,8 +116,9 @@ export function openWorkflowFile({ repo, workflow, filePath = workflow.path, not
             }
         }
 
-        const outline = file.outline.length
-            ? h("ul", { class: "fv-tree", role: "tree" }, file.outline.map((node) => outlineNode(node, 0)))
+        const nodes = [...riskGroup(file.risks), ...file.outline];
+        const outline = nodes.length
+            ? h("ul", { class: "fv-tree", role: "tree" }, nodes.map((node) => outlineNode(node, 0)))
             : h("p", { class: "muted small fv-empty" }, "No outline available.");
 
         function outlineNode(node, depth) {
@@ -114,7 +126,7 @@ export function openWorkflowFile({ repo, workflow, filePath = workflow.path, not
                 class: "fv-item",
                 type: "button",
                 style: `padding-inline-start:${8 + depth * 14}px`,
-                title: `Line ${node.line}${node.endLine > node.line ? `–${node.endLine}` : ""}`,
+                title: `${node.title ? `${node.title}\n` : ""}Line ${node.line}${node.endLine > node.line ? `–${node.endLine}` : ""}`,
                 "on:click": () => {
                     activeItem?.classList.remove("active");
                     row.classList.add("active");

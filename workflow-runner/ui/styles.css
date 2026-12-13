@@ -375,6 +375,9 @@ body.debug-open .layout { padding-bottom: 0; }
 .fv-icon.kind-jobs, .fv-icon.kind-job { color: var(--wa-color-brand-on-quiet, #0969da); }
 .fv-icon.kind-step { color: var(--wa-color-success-on-quiet, #1a7f37); }
 .fv-icon.kind-permissions { color: var(--wa-color-danger-on-quiet, #cf222e); }
+.fv-icon.kind-risks, .fv-icon.kind-risk-warning { color: var(--wa-color-warning-on-quiet, #9a6700); }
+.fv-icon.kind-risk-danger { color: var(--wa-color-danger-on-quiet, #cf222e); }
+.fv-icon.kind-risk-info { color: var(--text-color-muted, var(--wa-color-text-quiet)); }
 @media (max-width: 760px) {
     .fv-body, .fv-body.outline-collapsed { grid-template-columns: 1fr; grid-template-rows: 35% 1fr; }
     .fv-body.outline-collapsed { grid-template-rows: auto 1fr; }

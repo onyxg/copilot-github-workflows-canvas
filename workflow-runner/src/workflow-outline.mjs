@@ -2,6 +2,7 @@
 // Every item carries 1-based source lines so the UI can jump to and highlight its block.
 
 import { LineCounter, isAlias, isMap, isScalar, isSeq, parseDocument } from "../vendor/yaml/index.js";
+import { findWorkflowRisks } from "./workflow-risks.mjs";
 
 const MAX_DETAIL = 60;
 const SECTION_KINDS = {
@@ -19,9 +20,10 @@ const FILTER_KEYS = new Set(["branches", "branches-ignore", "tags", "tags-ignore
 /**
  * @typedef {{ label: string, detail: string|null, kind: string, line: number, endLine: number, children: OutlineItem[] }} OutlineItem
  * @param {string} source workflow YAML
- * @returns {{ outline: OutlineItem[], errors: Array<{ message: string, line: number|null }>, lineCount: number }}
+ * @param {{ risks?: boolean, filePath?: string|null }} [options] set risks: false for non-workflow files (e.g. dependabot.yml)
+ * @returns {{ outline: OutlineItem[], errors: Array<{ message: string, line: number|null }>, lineCount: number, risks: import("./workflow-risks.mjs").WorkflowRisk[] }}
  */
-export function buildWorkflowOutline(source) {
+export function buildWorkflowOutline(source, { risks = true, filePath = null } = {}) {
     const text = String(source ?? "");
     const lineCounter = new LineCounter();
     const doc = parseDocument(text, { lineCounter, maxAliasCount: 50, uniqueKeys: false, prettyErrors: false });
@@ -106,14 +108,23 @@ export function buildWorkflowOutline(source) {
         const children = pairs(pair.value).map((job) => {
             const id = keyText(job.key);
             const name = summarize(get(job.value, "name"));
+            // Only steps are shown under a job; other keys appear only when a risk points at them.
             const nested = pairs(job.value)
                 .filter((child) => keyText(child.key) !== "name")
-                .map((child) => (keyText(child.key) === "steps" ? steps(child) : generic(child, "key", 1)));
+                .flatMap((child) => {
+                    if (keyText(child.key) === "steps") return [steps(child)];
+                    const node = item(keyText(child.key), "key", child.key, child.value, { detail: summarize(child.value) });
+                    const risk = riskList.find((r) => r.line >= node.line && r.line <= node.endLine);
+                    return risk
+                        ? [{ ...node, label: risk.label, detail: node.detail ? `${node.label}: ${node.detail}` : node.label, kind: `risk-${risk.severity}`, title: risk.message }]
+                        : [];
+                });
             return item(name ?? id, "job", job.key, job.value, { detail: name && name !== id ? id : null, children: nested });
         });
         return item("jobs", "jobs", pair.key, pair.value, { detail: `${children.length}`, children });
     }
 
+    const riskList = risks ? findWorkflowRisks(doc, { lineAt, filePath }) : [];
     const outline = pairs(doc.contents).map((pair) => {
         const key = keyText(pair.key);
         if (key === "on") return triggers(pair);
@@ -121,7 +132,7 @@ export function buildWorkflowOutline(source) {
         return generic(pair, SECTION_KINDS[key] ?? "key", key === "permissions" || key === "env" || key === "defaults" || key === "concurrency" ? 2 : 0);
     });
 
-    return { outline, errors, lineCount };
+    return { outline, errors, lineCount, risks: riskList };
 }
 
 function keyText(key) {

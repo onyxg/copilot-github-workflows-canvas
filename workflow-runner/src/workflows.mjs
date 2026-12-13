@@ -292,7 +292,7 @@ export async function getWorkflowFile(repo, workflowId, ref, { initiator } = {})
         size: content.size,
         htmlUrl: content.html_url,
         source,
-        ...buildWorkflowOutline(source),
+        ...buildWorkflowOutline(source, { filePath, risks: !/(^|\/)dependabot\.ya?ml$/.test(filePath) }),
     };
 }
 
