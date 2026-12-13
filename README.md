@@ -7,7 +7,7 @@ A Copilot canvas extension that brings a GitHub Actions-style workflow runner an
 - Open a run to see jobs, steps and collapsible job logs.
 - **Workflow file viewer**: click a workflow's path to view its YAML with syntax highlighting and line numbers, plus a document outline (triggers, permissions, env, jobs and their steps) that jumps to and highlights each section. Copy the `owner/repo/path` or open the file on GitHub.
 - Dispatch `workflow_dispatch` workflows with a form generated from the workflow's inputs.
-- **Debug panel** (`Ctrl/⌘+Shift+D`): a DevTools-style network tab listing every `gh api` call the canvas makes, with timing, status, size and the equivalent `gh` command.
+- **Debug panel** (☰ menu → Network debug, or `Ctrl/⌘+Shift+D`): a DevTools-style network tab listing every `gh api` call the canvas makes, with timing, status, size and the equivalent `gh` command.
 - Resizable, collapsible sidebar; layout is remembered.
 
 Built with vanilla JavaScript and [Web Awesome](https://webawesome.com) (vendored, no CDN or build step). All GitHub access goes through your local, authenticated [GitHub CLI](https://cli.github.com).

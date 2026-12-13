@@ -76,6 +76,17 @@ button.link:hover { color: var(--wa-color-brand-on-quiet, #0969da); text-decorat
 .brand { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .brand-icon { display: inline-flex; color: var(--text-color-muted, var(--wa-color-text-quiet)); }
 .repo-button::part(label) { font-weight: 600; }
+.repo-button::part(base) { background: #1f2328; border-color: #1f2328; color: #fff; }
+.repo-button::part(base):hover { background: #32383f; border-color: #32383f; }
+.repo-button::part(caret) { color: #fff; }
+.icon-button { position: relative; }
+.icon-button::part(base) { width: 32px; height: 32px; padding: 0; }
+.icon-button svg { display: block; width: 18px; height: 18px; }
+.menu-badge {
+    position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--wa-color-brand-fill-loud, #0969da);
+}
+.app-menu wa-dropdown-item .debug-badge { margin-inline-start: 8px; }
 .debug-badge {
     margin-inline-start: 6px;
     min-width: 18px;

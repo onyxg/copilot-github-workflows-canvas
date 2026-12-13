@@ -34,14 +34,27 @@ let renderToken = 0;
 // ---------- Shell ----------
 
 const repoButton = h("wa-button", { appearance: "plain", size: "s", class: "repo-button", "with-caret": true, "on:click": () => openRepoPicker() }, "Select repository");
-const refreshButton = h("wa-button", { appearance: "outlined", size: "s", title: "Refresh", "on:click": () => refresh("refresh button") }, "↻ Refresh");
+const refreshButton = h("wa-button", {
+    appearance: "plain", size: "s", class: "icon-button", title: "Refresh", "aria-label": "Refresh",
+    "on:click": () => refresh("refresh button"),
+}, svg("0 0 16 16", [
+    { d: "M13.25 8a5.25 5.25 0 1 1-1.54-3.71", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round" },
+    { d: "M13.5 2.25v3h-3", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" },
+], { size: 18 }));
 const debugBadge = h("span", { class: "debug-badge", hidden: true });
-const debugButton = h("wa-button", {
-    appearance: "outlined",
-    size: "s",
-    title: "Toggle network debug panel (Ctrl/⌘+Shift+D)",
-    "on:click": () => debug.toggle(),
-}, "Debug", debugBadge);
+const menuBadge = h("span", { class: "menu-badge", hidden: true, "aria-hidden": "true" });
+const debugItem = h("wa-dropdown-item", { type: "checkbox", value: "debug" },
+    "Network debug",
+    h("span", { slot: "details", class: "muted small" }, "Ctrl/⌘+Shift+D"),
+    debugBadge);
+const menu = h("wa-dropdown", { class: "app-menu", placement: "bottom-start" },
+    h("wa-button", { slot: "trigger", appearance: "plain", size: "s", class: "icon-button", title: "Menu", "aria-label": "Menu" },
+        svg("0 0 16 16", [{ d: "M2.5 4h11M2.5 8h11M2.5 12h11", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round" }], { size: 18 }),
+        menuBadge),
+    debugItem);
+menu.addEventListener("wa-select", (event) => {
+    if (event.detail.item === debugItem) debug.toggle();
+});
 
 const sidebar = h("nav", { class: "sidebar", "aria-label": "Workflows" });
 const main = h("main", { class: "main", tabindex: "-1" });
@@ -53,11 +66,11 @@ layout.append(splitter.element);
 
 replace(document.body,
     h("header", { class: "topbar" },
+        menu,
         h("span", { class: "brand" }, playIcon(), "Actions"),
         repoButton,
         h("span", { class: "spacer" }),
         refreshButton,
-        debugButton,
     ),
     layout,
     dock,
@@ -65,9 +78,9 @@ replace(document.body,
 );
 
 const debug = createDebugPanel(dock);
-document.addEventListener("debug-visibility", () => debugButton.setAttribute("appearance", "outlined"));
-const syncDebugButton = () => debugButton.setAttribute("appearance", debug.visible ? "filled" : "outlined");
-debugButton.addEventListener("click", () => setTimeout(syncDebugButton));
+const syncDebugButton = () => (debugItem.checked = debug.visible);
+document.addEventListener("debug-visibility", () => setTimeout(syncDebugButton));
+menu.addEventListener("wa-select", () => setTimeout(syncDebugButton));
 
 document.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "d") {
@@ -543,7 +556,7 @@ openEvents({
     debug: (event) => {
         debug.onEvent(event);
         const pending = debug.pendingCount();
-        debugBadge.hidden = pending === 0;
+        debugBadge.hidden = menuBadge.hidden = pending === 0;
         debugBadge.textContent = String(pending);
     },
     command: async (command) => {
