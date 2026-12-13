@@ -184,7 +184,7 @@ async function loadTriggers(repo, initiator) {
 const TRIGGER_LABELS = [
     [["pull_request", "pull_request_target"], "PR", "Runs on pull requests", "pr"],
     [["push"], "Push", "Runs on push"],
-    [["schedule"], "Cron", "Runs on a schedule"],
+    [["schedule"], "Cron", "Runs on a schedule", "cron"],
     [["workflow_dispatch"], "Manual", "Can be run manually"],
     [["workflow_call"], "Reusable", "Called by other workflows"],
 ];
