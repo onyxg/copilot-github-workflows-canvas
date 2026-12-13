@@ -2,6 +2,7 @@
 import { api, openEvents } from "./api.js";
 import { createDebugPanel } from "./debug.js";
 import { openDispatchDialog } from "./dispatch.js";
+import { copyIcon, copyText, externalIcon, openWorkflowFile } from "./file-viewer.js";
 import { between, debounce, formatDuration, h, relativeTime, replace, svg } from "./dom.js";
 import { renderLog } from "./logs.js";
 import { createSplitter } from "./splitter.js";
@@ -237,7 +238,7 @@ async function renderRuns(token, initiator, quiet) {
     const header = h("div", { class: "page-head" },
         h("div", {},
             h("h1", {}, workflow ? workflow.name : "All workflows"),
-            workflow ? h("a", { class: "muted mono small", href: githubUrl(`blob/HEAD/${workflow.path}`), target: "_blank", rel: "noreferrer" }, workflow.path) : null,
+            workflow ? workflowPathLine(workflow) : null,
         ),
         workflow && workflow.state === "active"
             ? h("wa-button", { size: "s", appearance: "outlined", "with-caret": true, "on:click": () => openDispatchDialog({
@@ -332,6 +333,17 @@ function metaIcon(name) {
 function eventLabel(event) {
     const labels = { push: "Commit pushed", pull_request: "Pull request", workflow_dispatch: "Manually run", schedule: "Scheduled" };
     return labels[event] ?? event;
+}
+
+function workflowPathLine(workflow) {
+    const repoPath = `${state.repo}/${workflow.path}`;
+    return h("div", { class: "path-line" },
+        h("button", { class: "path-link mono small", type: "button", title: "View workflow file", "on:click": () => openWorkflowFile({ repo: state.repo, workflow, notify }) }, workflow.path),
+        h("button", { class: "icon-btn", type: "button", title: `Copy ${repoPath}`, "aria-label": "Copy repository path", "on:click": async () => {
+            notify((await copyText(repoPath)) ? `Copied ${repoPath}` : "Copy failed");
+        } }, copyIcon()),
+        h("a", { class: "icon-btn", href: githubUrl(`blob/HEAD/${workflow.path}`), target: "_blank", rel: "noreferrer", title: "View on GitHub", "aria-label": "View on GitHub" }, externalIcon()),
+    );
 }
 
 function githubUrl(suffix) {

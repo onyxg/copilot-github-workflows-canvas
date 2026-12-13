@@ -1,0 +1,135 @@
+// Workflow file viewer: syntax-highlighted YAML with line numbers and a clickable document outline.
+import { api } from "./api.js";
+import { h, replace, svg } from "./dom.js";
+import { registerCodeGrammar } from "/wa/components/code-highlighter/grammars.js";
+// The vendored build ships grammars as hashed chunks rather than assets/grammars/*.js, so register YAML directly.
+import yamlGrammar from "/wa/chunks/yaml.QMQLCXC7.js";
+
+registerCodeGrammar("yaml", yamlGrammar);
+
+export const LINE_HEIGHT = 20;
+const CODE_PADDING = 8;
+
+const KIND_ICONS = {
+    triggers: [{ d: "M9.5 1.5 3 9h4.5L6.5 14.5 13 7H8.5z", fill: "none", stroke: "currentColor", "stroke-width": "1.3", "stroke-linejoin": "round" }],
+    trigger: [{ tag: "circle", cx: "8", cy: "8", r: "2.5", fill: "currentColor" }],
+    jobs: [{ d: "M2.5 3.5h11v9h-11zM2.5 6.5h11", fill: "none", stroke: "currentColor", "stroke-width": "1.3" }],
+    job: [{ tag: "rect", x: "3", y: "3", width: "10", height: "10", rx: "2", fill: "none", stroke: "currentColor", "stroke-width": "1.3" }],
+    step: [{ d: "M5 4l4 4-4 4", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }],
+    permissions: [{ d: "M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3.5 7h9v6.5h-9z", fill: "none", stroke: "currentColor", "stroke-width": "1.3" }],
+    env: [{ d: "M5 3.5 2 8l3 4.5M11 3.5 14 8l-3 4.5", fill: "none", stroke: "currentColor", "stroke-width": "1.3", "stroke-linecap": "round" }],
+};
+const DEFAULT_ICON = [{ d: "M3 5h10M3 8h10M3 11h6", fill: "none", stroke: "currentColor", "stroke-width": "1.3", "stroke-linecap": "round" }];
+
+export const copyIcon = () => svg("0 0 16 16", [
+    { d: "M5.5 5.5h7v8h-7z", fill: "none", stroke: "currentColor", "stroke-width": "1.3", "stroke-linejoin": "round" },
+    { d: "M3.5 10.5v-8h7", fill: "none", stroke: "currentColor", "stroke-width": "1.3", "stroke-linejoin": "round" },
+]);
+export const externalIcon = () => svg("0 0 16 16", [
+    { d: "M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v4h-9v-9h4", fill: "none", stroke: "currentColor", "stroke-width": "1.3", "stroke-linecap": "round", "stroke-linejoin": "round" },
+]);
+
+/** Copy text to the clipboard, falling back to execCommand for iframes without clipboard permission. */
+export async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        const area = h("textarea", { style: "position:fixed;opacity:0" });
+        area.value = text;
+        document.body.append(area);
+        area.select();
+        const ok = document.execCommand("copy");
+        area.remove();
+        return ok;
+    }
+}
+
+export function openWorkflowFile({ repo, workflow, notify }) {
+    const repoPath = `${repo}/${workflow.path}`;
+    const blobUrl = `https://github.com/${repo}/blob/HEAD/${workflow.path}`;
+    const body = h("div", { class: "fv-body" }, h("div", { class: "fv-loading" }, h("wa-spinner"), " Loading workflow file…"));
+    const label = h("div", { slot: "label", class: "fv-title" },
+        h("span", { class: "mono" }, workflow.path),
+        h("wa-button", { size: "s", appearance: "plain", title: "Copy repository path", "on:click": async () => {
+            notify?.((await copyText(repoPath)) ? `Copied ${repoPath}` : "Copy failed", "neutral");
+        } }, copyIcon()),
+        h("wa-button", { size: "s", appearance: "plain", href: blobUrl, target: "_blank", rel: "noreferrer", title: "View on GitHub" }, externalIcon()),
+    );
+    const dialog = h("wa-dialog", { class: "file-dialog" }, label, body);
+    dialog.addEventListener("wa-after-hide", (event) => {
+        if (event.target === dialog) dialog.remove();
+    });
+    document.body.append(dialog);
+    requestAnimationFrame(() => (dialog.open = true));
+
+    api.get("/api/workflow-file", { repo, workflow: workflow.id }, "workflow file")
+        .then((file) => render(file))
+        .catch((error) => replace(body, h("wa-callout", { variant: "danger" }, error.message)));
+
+    function render(file) {
+        const lines = file.source.split("\n");
+        if (lines.length > 1 && lines.at(-1) === "") lines.pop();
+        const band = h("div", { class: "fv-band", hidden: true });
+        const gutter = h("div", { class: "fv-gutter", "aria-hidden": "true" },
+            lines.map((_, index) => h("div", { "data-line": index + 1 }, String(index + 1))));
+        const code = h("wa-code-highlighter", { language: "yaml", "without-copy": true, "without-dedent": true });
+        code.code = file.source;
+        const scroller = h("div", { class: "fv-code", tabindex: "-1" },
+            h("div", { class: "fv-lines" }, band, gutter, code));
+
+        gutter.addEventListener("click", (event) => {
+            const line = Number(event.target.closest("[data-line]")?.dataset.line);
+            if (line) highlight(line, line, { scroll: false });
+        });
+
+        let activeItem = null;
+        function highlight(line, endLine, { scroll = true } = {}) {
+            band.hidden = false;
+            band.style.top = `${CODE_PADDING + (line - 1) * LINE_HEIGHT}px`;
+            band.style.height = `${(endLine - line + 1) * LINE_HEIGHT}px`;
+            if (scroll) {
+                scroller.scrollTo({ top: Math.max(0, (line - 1) * LINE_HEIGHT - LINE_HEIGHT * 2), behavior: "smooth" });
+            }
+        }
+
+        const outline = file.outline.length
+            ? h("ul", { class: "fv-tree", role: "tree" }, file.outline.map((node) => outlineNode(node, 0)))
+            : h("p", { class: "muted small fv-empty" }, "No outline available.");
+
+        function outlineNode(node, depth) {
+            const row = h("button", {
+                class: "fv-item",
+                type: "button",
+                style: `padding-inline-start:${8 + depth * 14}px`,
+                title: `Line ${node.line}${node.endLine > node.line ? `–${node.endLine}` : ""}`,
+                "on:click": () => {
+                    activeItem?.classList.remove("active");
+                    row.classList.add("active");
+                    activeItem = row;
+                    highlight(node.line, node.endLine);
+                },
+            },
+            svg("0 0 16 16", KIND_ICONS[node.kind] ?? DEFAULT_ICON, { size: 14, className: `fv-icon kind-${node.kind}` }),
+            h("span", { class: "fv-label" }, node.label),
+            node.detail ? h("span", { class: "fv-detail muted mono" }, node.detail) : null,
+            h("span", { class: "fv-line muted" }, String(node.line)));
+            return h("li", { role: "treeitem" }, row,
+                node.children.length ? h("ul", { role: "group" }, node.children.map((child) => outlineNode(child, depth + 1))) : null);
+        }
+
+        const errors = file.errors.length
+            ? h("wa-callout", { variant: "warning", class: "fv-errors" },
+                `YAML ${file.errors.length === 1 ? "problem" : "problems"}: `,
+                file.errors.map((error) => (error.line ? `line ${error.line}: ${error.message}` : error.message)).join("; "))
+            : null;
+
+        replace(body,
+            h("div", { class: "fv-main" }, scroller),
+            h("aside", { class: "fv-outline" },
+                h("div", { class: "fv-outline-head" }, "Outline", h("span", { class: "muted small" }, `${lines.length} lines`)),
+                errors,
+                outline),
+        );
+    }
+}

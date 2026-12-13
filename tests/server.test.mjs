@@ -84,6 +84,19 @@ describe("canvas server", () => {
         assert.ok(entries.some((e) => e.path.includes("actions/workflows")));
     });
 
+    test("returns a workflow file with its outline", async () => {
+        const body = await (await api("/api/workflow-file?repo=octo/demo&workflow=1")).json();
+        assert.equal(body.workflow.path, ".github/workflows/1.yml");
+        assert.match(body.source, /^name: CI\n/);
+        assert.deepEqual(body.outline.map((n) => [n.label, n.line]), [["name", 1], ["on", 2], ["jobs", 5]]);
+        assert.deepEqual(body.errors, []);
+    });
+
+    test("rejects workflows without a repository file", async () => {
+        const res = await api("/api/workflow-file?repo=octo/demo&workflow=3");
+        assert.equal(res.status, 400);
+    });
+
     test("persists layout", async () => {
         const res = await api("/api/layout", { method: "POST", body: JSON.stringify({ sidebarWidth: 320, sidebarCollapsed: true }) });
         assert.deepEqual((await res.json()).layout, { sidebarWidth: 320, sidebarCollapsed: true });

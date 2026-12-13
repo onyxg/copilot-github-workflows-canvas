@@ -7,7 +7,14 @@ if (command !== "api") {
 }
 const route = path.split("?")[0];
 const workflow = (id, name, state) => ({ id, name, path: `.github/workflows/${id}.yml`, state, html_url: "https://example.test" });
+const ciYaml = "name: CI\non:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: npm test\n";
 const fixtures = {
+    "repos/octo/demo/actions/workflows/1": workflow(1, "CI", "active"),
+    "repos/octo/demo/actions/workflows/3": { id: 3, name: "Dynamic", path: "dynamic/pages/pages-build-deployment", state: "active" },
+    "repos/octo/demo/contents/.github/workflows/1.yml": {
+        type: "file", encoding: "base64", sha: "abc", size: ciYaml.length, html_url: "https://example.test/blob",
+        content: Buffer.from(ciYaml).toString("base64"),
+    },
     "repos/octo/demo": { full_name: "octo/demo", default_branch: "main", private: false, html_url: "https://example.test", permissions: { push: true } },
     "repos/octo/demo/actions/workflows": {
         total_count: 2,

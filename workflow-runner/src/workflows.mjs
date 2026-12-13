@@ -3,6 +3,7 @@
 
 import { ghApi, GhError } from "./github.mjs";
 import { parseDispatchInputs } from "./workflow-inputs.mjs";
+import { buildWorkflowOutline } from "./workflow-outline.mjs";
 
 const RUN_STATUSES = new Set([
     "completed", "action_required", "cancelled", "failure", "neutral", "skipped", "stale", "success",
@@ -190,6 +191,37 @@ export async function getJobLog(repo, jobId, { initiator } = {}) {
     return { available: true, truncated: true, text: tail.slice(tail.indexOf("\n") + 1) };
 }
 
+/** Validate a repository workflow file path and return it URL-encoded per segment. */
+function workflowFilePath(filePath, action) {
+    if (!/^\.github\/workflows\/[\w./-]+\.ya?ml$/.test(filePath) || filePath.includes("..")) {
+        throw new ValidationError(`This workflow is not defined by a repository workflow file and ${action}.`);
+    }
+    return filePath.split("/").map(encodeURIComponent).join("/");
+}
+
+export async function getWorkflowFile(repo, workflowId, ref, { initiator } = {}) {
+    const path = validateRepo(repo);
+    const id = validateId(workflowId, "Workflow");
+    const selectedRef = ref ? validateRef(ref) : undefined;
+    const workflow = await ghApi(`repos/${path}/actions/workflows/${id}`, { initiator });
+    const filePath = String(workflow.path ?? "");
+    const encodedFilePath = workflowFilePath(filePath, "has no file to show");
+    const content = await ghApi(`repos/${path}/contents/${encodedFilePath}${query({ ref: selectedRef })}`, { initiator });
+    if (content?.type !== "file" || content.encoding !== "base64") {
+        throw new ValidationError("The workflow file is too large or not a regular file.");
+    }
+    const source = Buffer.from(String(content.content ?? ""), "base64").toString("utf8");
+    return {
+        workflow: { id: workflow.id, name: workflow.name, path: filePath, state: workflow.state },
+        ref: selectedRef ?? null,
+        sha: content.sha,
+        size: content.size,
+        htmlUrl: content.html_url,
+        source,
+        ...buildWorkflowOutline(source),
+    };
+}
+
 export async function getDispatchForm(repo, workflowId, ref, { initiator } = {}) {
     const path = validateRepo(repo);
     const id = validateId(workflowId, "Workflow");
@@ -200,10 +232,7 @@ export async function getDispatchForm(repo, workflowId, ref, { initiator } = {})
     ]);
     const selectedRef = ref ? validateRef(ref) : repoInfo.default_branch;
     const filePath = String(workflow.path ?? "");
-    if (!/^\.github\/workflows\/[\w./-]+\.ya?ml$/.test(filePath) || filePath.includes("..")) {
-        throw new ValidationError("This workflow is not defined by a repository workflow file and can't be dispatched here.");
-    }
-    const encodedFilePath = filePath.split("/").map(encodeURIComponent).join("/");
+    const encodedFilePath = workflowFilePath(filePath, "can't be dispatched here");
 
     let definition = { dispatchable: false, inputs: [] };
     let message = null;
