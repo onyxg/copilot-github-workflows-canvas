@@ -207,7 +207,6 @@ body.resizing-sidebar .splitter::before {
 .layout.sidebar-collapsed .splitter { left: 0; margin-left: 0; }
 .layout.sidebar-collapsed .splitter::before { left: 0; }
 .layout.sidebar-collapsed .splitter-handle { left: 6px; }
-.sidebar-head { margin: 0 8px 8px; }
 .sidebar-section {
     display: flex;
     align-items: center;
@@ -659,7 +658,6 @@ body.debug-open .toasts { bottom: calc(var(--debug-height) + 16px); }
     .splitter { display: none; }
     .layout.sidebar-collapsed .sidebar { visibility: visible; padding: 8px 12px; overflow: auto; }
     .sidebar { max-height: 28vh; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--border-color-default, var(--wa-color-surface-border)); }
-    .sidebar-head { display: none; }
     .main { padding: 12px; }
     .run-row { grid-template-columns: 20px minmax(0, 1fr); }
     .run-row .branch-tag, .run-row .run-meta { grid-column: 2; }

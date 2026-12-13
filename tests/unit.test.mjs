@@ -7,7 +7,7 @@ import { after, before, describe, test } from "node:test";
 import { redact } from "../workflow-runner/src/debug.mjs";
 import { normalizeLayout, readPrefs, rememberRepo, saveLayout } from "../workflow-runner/src/prefs.mjs";
 import { parseDispatchInputs } from "../workflow-runner/src/workflow-inputs.mjs";
-import { validateRef, validateRepo } from "../workflow-runner/src/workflows.mjs";
+import { managedConfigCandidates, validateRef, validateRepo } from "../workflow-runner/src/workflows.mjs";
 
 describe("validateRepo", () => {
     test("accepts owner/name", () => assert.equal(validateRepo("octo/demo.js"), "octo/demo.js"));
@@ -93,5 +93,14 @@ describe("prefs", () => {
         const prefs = await readPrefs();
         assert.deepEqual(prefs.recentRepos, ["OCTO/a", "octo/b"]);
         assert.equal(prefs.layout.sidebarWidth, 300);
+    });
+});
+
+describe("managedConfigCandidates", () => {
+    test("maps GitHub-managed workflows to their repository config files", () => {
+        assert.deepEqual(managedConfigCandidates("dynamic/dependabot/dependabot-updates"), [".github/dependabot.yml", ".github/dependabot.yaml"]);
+        assert.deepEqual(managedConfigCandidates("dynamic/copilot-swe-agent/copilot"), [".github/workflows/copilot-setup-steps.yml", ".github/workflows/copilot-setup-steps.yaml"]);
+        assert.deepEqual(managedConfigCandidates("dynamic/github-code-scanning/codeql"), []);
+        assert.deepEqual(managedConfigCandidates(".github/workflows/ci.yml"), []);
     });
 });

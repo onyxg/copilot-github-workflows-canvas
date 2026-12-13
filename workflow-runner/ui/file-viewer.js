@@ -45,12 +45,12 @@ export async function copyText(text) {
     }
 }
 
-export function openWorkflowFile({ repo, workflow, notify }) {
-    const repoPath = `${repo}/${workflow.path}`;
-    const blobUrl = `https://github.com/${repo}/blob/HEAD/${workflow.path}`;
+export function openWorkflowFile({ repo, workflow, filePath = workflow.path, notify }) {
+    const repoPath = `${repo}/${filePath}`;
+    const blobUrl = `https://github.com/${repo}/blob/HEAD/${filePath}`;
     const body = h("div", { class: "fv-body" }, h("div", { class: "fv-loading" }, h("wa-spinner"), " Loading workflow file…"));
     const label = h("div", { slot: "label", class: "fv-title" },
-        h("span", { class: "mono" }, workflow.path),
+        h("span", { class: "mono" }, filePath),
         h("wa-button", { size: "s", appearance: "plain", title: "Copy repository path", "on:click": async () => {
             notify?.((await copyText(repoPath)) ? `Copied ${repoPath}` : "Copy failed", "neutral");
         } }, copyIcon()),

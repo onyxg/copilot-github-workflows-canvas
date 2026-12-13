@@ -199,20 +199,72 @@ function workflowFilePath(filePath, action) {
     return filePath.split("/").map(encodeURIComponent).join("/");
 }
 
+// GitHub-managed (dynamic/) workflows have no YAML of their own, but some are
+// driven by a configuration file in the repository.
+const MANAGED_CONFIG_FILES = [
+    [/^dynamic\/dependabot\//, [".github/dependabot.yml", ".github/dependabot.yaml"]],
+    [/^dynamic\/copilot-swe-agent\//, [".github/workflows/copilot-setup-steps.yml", ".github/workflows/copilot-setup-steps.yaml"]],
+];
+
+export function managedConfigCandidates(workflowPath) {
+    const match = MANAGED_CONFIG_FILES.find(([pattern]) => pattern.test(String(workflowPath ?? "")));
+    return match ? [...match[1]] : [];
+}
+
+async function fetchFile(repoPath, filePath, ref, initiator) {
+    const encoded = filePath.split("/").map(encodeURIComponent).join("/");
+    try {
+        return await ghApi(`repos/${repoPath}/contents/${encoded}${query({ ref })}`, { initiator });
+    } catch (error) {
+        if (error instanceof GhError && error.status === 404) return null;
+        throw error;
+    }
+}
+
+async function resolveWorkflowSource(repoPath, workflow, ref, initiator) {
+    const workflowPath = String(workflow.path ?? "");
+    const candidates = managedConfigCandidates(workflowPath);
+    if (!candidates.length) {
+        const filePath = workflowPath;
+        workflowFilePath(filePath, "has no file to show");
+        return { filePath, managed: false, content: await fetchFile(repoPath, filePath, ref, initiator) };
+    }
+    for (const filePath of candidates) {
+        const content = await fetchFile(repoPath, filePath, ref, initiator);
+        if (content) return { filePath, managed: true, content };
+    }
+    return { filePath: null, managed: true, content: null };
+}
+
+export async function getWorkflowConfig(repo, workflowId, { initiator } = {}) {
+    const path = validateRepo(repo);
+    const id = validateId(workflowId, "Workflow");
+    const workflow = await ghApi(`repos/${path}/actions/workflows/${id}`, { initiator });
+    const workflowPath = String(workflow.path ?? "");
+    if (!managedConfigCandidates(workflowPath).length) return { path: null, htmlUrl: null };
+    const { filePath, content } = await resolveWorkflowSource(path, workflow, undefined, initiator);
+    return { path: filePath, htmlUrl: content?.html_url ?? null };
+}
+
 export async function getWorkflowFile(repo, workflowId, ref, { initiator } = {}) {
     const path = validateRepo(repo);
     const id = validateId(workflowId, "Workflow");
     const selectedRef = ref ? validateRef(ref) : undefined;
     const workflow = await ghApi(`repos/${path}/actions/workflows/${id}`, { initiator });
-    const filePath = String(workflow.path ?? "");
-    const encodedFilePath = workflowFilePath(filePath, "has no file to show");
-    const content = await ghApi(`repos/${path}/contents/${encodedFilePath}${query({ ref: selectedRef })}`, { initiator });
-    if (content?.type !== "file" || content.encoding !== "base64") {
+    const { filePath, managed, content } = await resolveWorkflowSource(path, workflow, selectedRef, initiator);
+    if (!content) {
+        throw new ValidationError(managed
+            ? "This GitHub-managed workflow has no configuration file in this repository."
+            : "The workflow file was not found.");
+    }
+    if (content.type !== "file" || content.encoding !== "base64") {
         throw new ValidationError("The workflow file is too large or not a regular file.");
     }
     const source = Buffer.from(String(content.content ?? ""), "base64").toString("utf8");
     return {
-        workflow: { id: workflow.id, name: workflow.name, path: filePath, state: workflow.state },
+        workflow: { id: workflow.id, name: workflow.name, path: String(workflow.path ?? ""), state: workflow.state },
+        filePath,
+        managed,
         ref: selectedRef ?? null,
         sha: content.sha,
         size: content.size,

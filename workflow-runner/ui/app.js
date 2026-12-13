@@ -177,7 +177,6 @@ function renderSidebar() {
     const groups = groupWorkflows(state.workflows);
 
     replace(sidebar,
-        h("div", { class: "sidebar-head" }, h("h2", {}, "Actions")),
         item("All workflows", null, { icon: sidebarIcon(SIDEBAR_ICONS.play) }),
         h("hr", { class: "sidebar-divider" }),
         h("div", { class: "sidebar-section" }, sidebarIcon(SIDEBAR_ICONS.workflow), "Workflows"),
@@ -364,18 +363,40 @@ function eventLabel(event) {
 }
 
 function workflowPathLine(workflow) {
-    if (isManagedWorkflow(workflow)) {
-        return h("div", { class: "path-line" },
-            h("span", { class: "muted small", title: workflow.path }, "Managed by GitHub · no workflow file in this repository"));
-    }
-    const repoPath = `${state.repo}/${workflow.path}`;
+    if (isManagedWorkflow(workflow)) return managedConfigLine(workflow);
+    return filePathLine(workflow, workflow.path);
+}
+
+function filePathLine(workflow, filePath, prefix) {
+    const repoPath = `${state.repo}/${filePath}`;
     return h("div", { class: "path-line" },
-        h("button", { class: "path-link mono small", type: "button", title: "View workflow file", "on:click": () => openWorkflowFile({ repo: state.repo, workflow, notify }) }, workflow.path),
+        prefix ?? null,
+        h("button", { class: "path-link mono small", type: "button", title: "View file", "on:click": () => openWorkflowFile({ repo: state.repo, workflow, filePath, notify }) }, filePath),
         h("button", { class: "icon-btn", type: "button", title: `Copy ${repoPath}`, "aria-label": "Copy repository path", "on:click": async () => {
             notify((await copyText(repoPath)) ? `Copied ${repoPath}` : "Copy failed");
         } }, copyIcon()),
-        h("a", { class: "icon-btn", href: githubUrl(`blob/HEAD/${workflow.path}`), target: "_blank", rel: "noreferrer", title: "View on GitHub", "aria-label": "View on GitHub" }, externalIcon()),
+        h("a", { class: "icon-btn", href: githubUrl(`blob/HEAD/${filePath}`), target: "_blank", rel: "noreferrer", title: "View on GitHub", "aria-label": "View on GitHub" }, externalIcon()),
     );
+}
+
+// Managed workflows have no YAML; link the repository config that drives them, if any.
+const managedConfigCache = new Map();
+
+function managedConfigLine(workflow) {
+    const line = h("div", { class: "path-line" }, h("span", { class: "muted small" }, "Managed by GitHub"));
+    const key = `${state.repo}#${workflow.id}`;
+    const repo = state.repo;
+    if (!managedConfigCache.has(key)) {
+        managedConfigCache.set(key, api.get("/api/workflow-config", { repo, workflow: workflow.id }, "workflow config")
+            .catch(() => ({ path: null })));
+    }
+    managedConfigCache.get(key).then((config) => {
+        if (!line.isConnected || state.repo !== repo) return;
+        line.replaceWith(config.path
+            ? filePathLine(workflow, config.path, h("span", { class: "muted small" }, "Managed by GitHub · configured in"))
+            : h("div", { class: "path-line" }, h("span", { class: "muted small", title: workflow.path }, "Managed by GitHub · no configuration file in this repository")));
+    });
+    return line;
 }
 
 function githubUrl(suffix) {
