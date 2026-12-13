@@ -69,21 +69,22 @@ button.link:hover { color: var(--wa-color-brand-on-quiet, #0969da); text-decorat
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px var(--gap);
+    padding: 4px var(--gap);
     border-bottom: 1px solid var(--border-color-default, var(--wa-color-surface-border));
     flex: none;
 }
 .topbar-divider {
     align-self: stretch;
     width: 1px;
-    margin-block: -8px;
+    margin-block: -4px;
     margin-inline: 4px 0;
     background: var(--border-color-default, var(--wa-color-surface-border));
 }
 .brand { padding-inline: 20px; /* + 8px flex gap = 28px each side */ display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .brand-icon { display: inline-flex; color: var(--text-color-muted, var(--wa-color-text-quiet)); }
+.repo-button { align-self: flex-start; margin-top: -4px; /* attach to top edge */ }
 .repo-button::part(label) { font-weight: 600; }
-.repo-button::part(base) { background: #1f2328; border-color: #1f2328; color: #fff; }
+.repo-button::part(base) { border-start-start-radius: 0; border-start-end-radius: 0; background: #1f2328; border-color: #1f2328; color: #fff; }
 .repo-button::part(base):hover { background: #32383f; border-color: #32383f; }
 .repo-button::part(caret) { color: #fff; }
 .icon-button { position: relative; }
