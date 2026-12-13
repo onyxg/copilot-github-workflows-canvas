@@ -359,16 +359,16 @@ body.debug-open .layout { padding-bottom: 0; }
 .fv-errors { margin: 8px; font-size: 12px; }
 .fv-empty { padding: 12px; }
 .fv-tree, .fv-tree ul { list-style: none; margin: 0; padding: 0; }
+.fv-tree li { margin: 0; padding: 0; }
 .fv-tree { padding: 4px 0; }
 .fv-item {
-    display: flex; align-items: center; gap: 6px; width: 100%; min-height: 26px; padding: 2px 10px 2px 8px;
+    display: flex; align-items: center; justify-content: flex-start; gap: 6px; width: 100%; min-height: 26px; padding: 2px 10px 2px 8px;
     border: 0; background: none; cursor: pointer; text-align: left; font: inherit; color: inherit;
 }
 .fv-item:hover { background: var(--wa-color-neutral-fill-quiet); }
 .fv-item.active { background: color-mix(in srgb, var(--wa-color-brand-fill-normal, #0969da) 16%, transparent); }
 .fv-label { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fv-detail { flex: 1 1 0; min-width: 0; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fv-line { margin-left: auto; font-size: 11px; font-variant-numeric: tabular-nums; }
 .fv-icon { flex: none; color: var(--text-color-muted, var(--wa-color-text-quiet)); }
 .fv-icon.kind-triggers, .fv-icon.kind-trigger { color: var(--wa-color-warning-on-quiet, #9a6700); }
 .fv-icon.kind-jobs, .fv-icon.kind-job { color: var(--wa-color-brand-on-quiet, #0969da); }

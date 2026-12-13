@@ -124,8 +124,7 @@ export function openWorkflowFile({ repo, workflow, filePath = workflow.path, not
             },
             svg("0 0 16 16", KIND_ICONS[node.kind] ?? DEFAULT_ICON, { size: 14, className: `fv-icon kind-${node.kind}` }),
             h("span", { class: "fv-label" }, node.label),
-            node.detail ? h("span", { class: "fv-detail muted mono" }, node.detail) : null,
-            h("span", { class: "fv-line muted" }, String(node.line)));
+            node.detail ? h("span", { class: "fv-detail muted mono" }, node.detail) : null);
             return h("li", { role: "treeitem" }, row,
                 node.children.length ? h("ul", { role: "group" }, node.children.map((child) => outlineNode(child, depth + 1))) : null);
         }
