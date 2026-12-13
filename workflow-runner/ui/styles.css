@@ -261,7 +261,7 @@ body.resizing-sidebar .splitter::before {
     color: var(--text-color-muted, var(--wa-color-text-quiet));
 }
 .trigger-filter { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 12px 8px; }
-.trigger-chip { cursor: pointer; font: inherit; font-size: 10px; font-weight: 500; line-height: 16px; height: 18px; min-height: 0; margin: 0; background: transparent; }
+.trigger-chip { cursor: pointer; font: inherit; font-size: 11px; font-weight: 500; line-height: 18px; height: 20px; padding: 0 7px; min-height: 0; margin: 0; background: transparent; }
 .trigger-filter.filtering .trigger-chip:not(.active) { opacity: 0.5; }
 .trigger-chip:hover { opacity: 1 !important; border-color: var(--text-color-muted, #59636e); }
 .trigger-chip.active { background: var(--text-color-default, #1f2328); border-color: var(--text-color-default, #1f2328); color: var(--background-color-default, #fff); }
