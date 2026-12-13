@@ -9,6 +9,7 @@ import { createRepoPicker } from "./repo-picker.js";
 import { createSplitter } from "./splitter.js";
 import { isActive, statusIcon, statusLabel } from "./status.js";
 import { syncTheme } from "./theme.js";
+import { groupWorkflows, isManagedWorkflow } from "./workflow-groups.js";
 
 syncTheme();
 
@@ -165,12 +166,6 @@ async function loadWorkflows(initiator) {
     renderSidebar();
 }
 
-// Active workflows first; disabled ones sink to the bottom, keeping API order otherwise.
-function sortWorkflows(workflows) {
-    const active = workflows.filter((wf) => wf.state === "active");
-    return [...active, ...workflows.filter((wf) => wf.state !== "active")];
-}
-
 function renderSidebar() {
     const item = (label, workflowId, extra) => h("button", {
         class: ["nav-item", state.workflowId === workflowId && !state.runId && "active", extra?.disabled && "disabled"],
@@ -178,13 +173,20 @@ function renderSidebar() {
         "on:click": () => showWorkflow(workflowId),
     }, h("span", { class: "nav-label" }, label), extra?.disabled ? h("wa-badge", { variant: "neutral", appearance: "outlined" }, "Disabled") : null);
 
+    const workflowItem = (wf) => item(wf.name, wf.id, { disabled: wf.state !== "active", title: wf.path });
+    const groups = groupWorkflows(state.workflows);
+
     replace(sidebar,
         h("div", { class: "sidebar-head" }, h("h2", {}, "Actions")),
         item("All workflows", null),
         h("div", { class: "sidebar-section" }, "Workflows"),
-        state.workflows.length
-            ? sortWorkflows(state.workflows).map((wf) => item(wf.name, wf.id, { disabled: wf.state !== "active", title: wf.path }))
+        groups.repository.length
+            ? groups.repository.map(workflowItem)
             : h("p", { class: "muted small" }, "No workflows found."),
+        groups.managed.length ? [
+            h("div", { class: "sidebar-section", title: "Workflows run by GitHub features such as Copilot, Dependabot, CodeQL and Pages" }, "Managed by GitHub"),
+            groups.managed.map(workflowItem),
+        ] : null,
     );
 }
 
@@ -254,7 +256,7 @@ async function renderRuns(token, initiator, quiet) {
             h("h1", {}, workflow ? workflow.name : "All workflows"),
             workflow ? workflowPathLine(workflow) : null,
         ),
-        workflow && workflow.state === "active"
+        workflow && workflow.state === "active" && !isManagedWorkflow(workflow)
             ? h("wa-button", { size: "s", appearance: "outlined", "with-caret": true, "on:click": () => openDispatchDialog({
                 repo: state.repo,
                 workflow,
@@ -350,6 +352,10 @@ function eventLabel(event) {
 }
 
 function workflowPathLine(workflow) {
+    if (isManagedWorkflow(workflow)) {
+        return h("div", { class: "path-line" },
+            h("span", { class: "muted small", title: workflow.path }, "Managed by GitHub · no workflow file in this repository"));
+    }
     const repoPath = `${state.repo}/${workflow.path}`;
     return h("div", { class: "path-line" },
         h("button", { class: "path-link mono small", type: "button", title: "View workflow file", "on:click": () => openWorkflowFile({ repo: state.repo, workflow, notify }) }, workflow.path),
