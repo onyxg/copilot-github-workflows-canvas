@@ -77,12 +77,11 @@ button.link:hover { color: var(--wa-color-brand-on-quiet, #0969da); text-decorat
     align-self: stretch;
     width: 1px;
     margin-block: -8px;
-    margin-inline: 4px;
+    margin-inline: 4px 0;
     background: var(--border-color-default, var(--wa-color-surface-border));
 }
-.brand { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.brand { padding-inline: 20px; /* + 8px flex gap = 28px each side */ display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .brand-icon { display: inline-flex; color: var(--text-color-muted, var(--wa-color-text-quiet)); }
-.repo-button { margin-inline-start: 12px; }
 .repo-button::part(label) { font-weight: 600; }
 .repo-button::part(base) { background: #1f2328; border-color: #1f2328; color: #fff; }
 .repo-button::part(base):hover { background: #32383f; border-color: #32383f; }
