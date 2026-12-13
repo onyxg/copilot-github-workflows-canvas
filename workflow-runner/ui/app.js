@@ -171,23 +171,35 @@ function renderSidebar() {
         class: ["nav-item", state.workflowId === workflowId && !state.runId && "active", extra?.disabled && "disabled"],
         title: extra?.title ?? label,
         "on:click": () => showWorkflow(workflowId),
-    }, h("span", { class: "nav-label" }, label), extra?.disabled ? h("wa-badge", { variant: "neutral", appearance: "outlined" }, "Disabled") : null);
+    }, extra?.icon ?? null, h("span", { class: "nav-label" }, label), extra?.disabled ? h("wa-badge", { variant: "neutral", appearance: "outlined" }, "Disabled") : null);
 
     const workflowItem = (wf) => item(wf.name, wf.id, { disabled: wf.state !== "active", title: wf.path });
     const groups = groupWorkflows(state.workflows);
 
     replace(sidebar,
         h("div", { class: "sidebar-head" }, h("h2", {}, "Actions")),
-        item("All workflows", null),
-        h("div", { class: "sidebar-section" }, "Workflows"),
+        item("All workflows", null, { icon: sidebarIcon(SIDEBAR_ICONS.play) }),
+        h("hr", { class: "sidebar-divider" }),
+        h("div", { class: "sidebar-section" }, sidebarIcon(SIDEBAR_ICONS.workflow), "Workflows"),
         groups.repository.length
             ? groups.repository.map(workflowItem)
             : h("p", { class: "muted small" }, "No workflows found."),
         groups.managed.length ? [
-            h("div", { class: "sidebar-section", title: "Workflows run by GitHub features such as Copilot, Dependabot, CodeQL and Pages" }, "Managed by GitHub"),
+            h("div", { class: "sidebar-section", title: "Workflows run by GitHub features such as Copilot, Dependabot, CodeQL and Pages" }, sidebarIcon(SIDEBAR_ICONS.github), "Managed by GitHub"),
             groups.managed.map(workflowItem),
         ] : null,
     );
+}
+
+// GitHub octicons (MIT): play, workflow, mark-github.
+const SIDEBAR_ICONS = {
+    play: "M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm4.879-2.773 4.264 2.559a.25.25 0 0 1 0 .428l-4.264 2.559A.25.25 0 0 1 6 10.559V5.442a.25.25 0 0 1 .379-.215Z",
+    workflow: "M0 1.75C0 .784.784 0 1.75 0h3.5C6.216 0 7 .784 7 1.75v3.5A1.75 1.75 0 0 1 5.25 7H4v4a1 1 0 0 0 1 1h4v-1.25C9 9.784 9.784 9 10.75 9h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 14.25 16h-3.5A1.75 1.75 0 0 1 9 14.25v-.75H5A2.5 2.5 0 0 1 2.5 11V7h-.75A1.75 1.75 0 0 1 0 5.25Zm1.75-.25a.25.25 0 0 0-.25.25v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25Zm9 9a.25.25 0 0 0-.25.25v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25Z",
+    github: "M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z",
+};
+
+function sidebarIcon(d) {
+    return svg("0 0 16 16", [{ d, fill: "currentColor" }], { size: 16, className: "sidebar-icon" });
 }
 
 function showWorkflow(workflowId, initiator = "sidebar") {

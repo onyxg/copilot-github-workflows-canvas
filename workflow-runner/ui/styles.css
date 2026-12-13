@@ -209,6 +209,9 @@ body.resizing-sidebar .splitter::before {
 .layout.sidebar-collapsed .splitter-handle { left: 6px; }
 .sidebar-head { margin: 0 8px 8px; }
 .sidebar-section {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin: 14px 8px 4px;
     font-size: 12px;
     font-weight: 600;
@@ -231,6 +234,9 @@ body.resizing-sidebar .splitter::before {
     position: relative;
 }
 .nav-item:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.sidebar-icon { flex: none; color: var(--text-color-muted, var(--wa-color-text-quiet)); }
+.nav-item .sidebar-icon { color: inherit; }
+.sidebar-divider { margin: 8px 0; border: 0; border-top: 1px solid var(--border-color-default, var(--wa-color-surface-border)); }
 .nav-item.active { background: color-mix(in srgb, currentColor 10%, transparent); font-weight: 600; }
 .nav-item.active::before {
     content: "";
