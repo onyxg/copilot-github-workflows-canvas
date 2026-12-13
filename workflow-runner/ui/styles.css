@@ -9,6 +9,12 @@
     --status-warning: var(--true-color-yellow, var(--wa-color-warning-fill-loud));
     --status-neutral: var(--text-color-muted, var(--wa-color-text-quiet));
     --status-bar-color: var(--background-color-default, var(--wa-color-surface-default, #ffffff));
+    /* Match the app's type ramp when opened outside the app. */
+    --app-font-sans: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji");
+    --app-font-mono: var(--font-mono, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+    --wa-font-family-body: var(--app-font-sans);
+    --wa-font-family-heading: var(--app-font-sans);
+    --wa-font-family-code: var(--app-font-mono);
 }
 
 /* Follow the app's theme tokens when the host provides them. */
@@ -18,9 +24,6 @@
     --wa-color-surface-border: var(--border-color-default);
     --wa-color-text-normal: var(--text-color-default);
     --wa-color-text-quiet: var(--text-color-muted);
-    --wa-font-family-body: var(--font-sans);
-    --wa-font-family-heading: var(--font-sans);
-    --wa-font-family-code: var(--font-mono);
     --wa-focus-ring-color: var(--color-focus-outline);
 }
 
@@ -35,9 +38,9 @@ body {
     overflow: hidden;
     background: var(--background-color-default, var(--wa-color-surface-default));
     color: var(--text-color-default, var(--wa-color-text-normal));
-    font-family: var(--font-sans, var(--wa-font-family-body));
-    font-size: var(--text-body-medium, 14px);
-    line-height: var(--leading-body-medium, 20px);
+    font-family: var(--app-font-sans);
+    font-size: var(--text-body-medium, 0.875rem);
+    line-height: var(--leading-body-medium, 1.4285);
 }
 
 h1, h2 { margin: 0; font-weight: var(--font-weight-semibold, 600); }
