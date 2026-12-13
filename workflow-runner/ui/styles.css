@@ -73,6 +73,13 @@ button.link:hover { color: var(--wa-color-brand-on-quiet, #0969da); text-decorat
     border-bottom: 1px solid var(--border-color-default, var(--wa-color-surface-border));
     flex: none;
 }
+.topbar-divider {
+    align-self: stretch;
+    width: 1px;
+    margin-block: -8px;
+    margin-inline: 4px;
+    background: var(--border-color-default, var(--wa-color-surface-border));
+}
 .brand { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .brand-icon { display: inline-flex; color: var(--text-color-muted, var(--wa-color-text-quiet)); }
 .repo-button::part(label) { font-weight: 600; }

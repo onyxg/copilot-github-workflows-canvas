@@ -67,6 +67,7 @@ layout.append(splitter.element);
 replace(document.body,
     h("header", { class: "topbar" },
         menu,
+        h("span", { class: "topbar-divider", role: "separator", "aria-orientation": "vertical" }),
         h("span", { class: "brand" }, playIcon(), "Actions"),
         repoButton,
         h("span", { class: "spacer" }),
