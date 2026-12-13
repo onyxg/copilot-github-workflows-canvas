@@ -1,0 +1,69 @@
+{
+    "version": 1,
+    "initialization": "module",
+    "canvases": [
+        {
+            "id": "workflow-runner",
+            "displayName": "GitHub Workflows",
+            "description": "GitHub Actions-style viewer to browse workflows and runs, dispatch workflows, view job logs, and inspect background gh API calls in a debug network panel.",
+            "inputSchema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "repo": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$", "description": "Repository as owner/name. Defaults to the session repository." },
+                    "workflowId": { "type": "integer", "minimum": 1, "description": "Workflow ID to select." },
+                    "runId": { "type": "integer", "minimum": 1, "description": "Workflow run ID to open." }
+                }
+            },
+            "actions": [
+                {
+                    "name": "get_view",
+                    "description": "Return the repository, workflow and run currently shown in the canvas.",
+                    "inputSchema": { "type": "object", "additionalProperties": false, "properties": {} }
+                },
+                {
+                    "name": "show_workflow",
+                    "description": "Show the run list for a workflow, or all workflows when workflowId is omitted.",
+                    "inputSchema": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "repo": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$" },
+                            "workflowId": { "type": "integer", "minimum": 1 }
+                        }
+                    }
+                },
+                {
+                    "name": "show_run",
+                    "description": "Open a workflow run's summary, jobs and logs.",
+                    "inputSchema": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["runId"],
+                        "properties": {
+                            "repo": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$" },
+                            "runId": { "type": "integer", "minimum": 1 }
+                        }
+                    }
+                },
+                {
+                    "name": "refresh",
+                    "description": "Reload the data shown in the canvas.",
+                    "inputSchema": { "type": "object", "additionalProperties": false, "properties": {} }
+                },
+                {
+                    "name": "get_debug_log",
+                    "description": "Return recent gh API request metadata (method, endpoint, status, timing, size) from the debug panel.",
+                    "inputSchema": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+                            "failedOnly": { "type": "boolean" }
+                        }
+                    }
+                }
+            ]
+        }
+    ]
+}

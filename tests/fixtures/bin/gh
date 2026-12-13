@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+// Fake GitHub CLI for tests: answers `gh api <path>` from canned fixtures.
+const [, , command, path] = process.argv;
+if (command !== "api") {
+    process.stderr.write("fake gh: only `api` is supported\n");
+    process.exit(1);
+}
+const route = path.split("?")[0];
+const workflow = (id, name, state) => ({ id, name, path: `.github/workflows/${id}.yml`, state, html_url: "https://example.test" });
+const fixtures = {
+    "repos/octo/demo": { full_name: "octo/demo", default_branch: "main", private: false, html_url: "https://example.test", permissions: { push: true } },
+    "repos/octo/demo/actions/workflows": {
+        total_count: 2,
+        workflows: [workflow(2, "Deploy", "disabled_manually"), workflow(1, "CI", "active")],
+    },
+    "repos/octo/demo/actions/runs": {
+        total_count: 1,
+        workflow_runs: [{ id: 99, name: "CI", display_title: "Fix bug", run_number: 7, status: "completed", conclusion: "success", workflow_id: 1, head_branch: "main", event: "push" }],
+    },
+};
+if (route === "repos/octo/missing") {
+    process.stdout.write(JSON.stringify({ message: "Not Found" }));
+    process.stderr.write("gh: Not Found (HTTP 404)\n");
+    process.exit(1);
+}
+if (!(route in fixtures)) {
+    process.stderr.write(`fake gh: no fixture for ${route} (HTTP 404)\n`);
+    process.exit(1);
+}
+process.stdout.write(JSON.stringify(fixtures[route]));

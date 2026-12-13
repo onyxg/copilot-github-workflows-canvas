@@ -1,0 +1,11 @@
+{
+  "name": "copilot-github-workflows-canvas",
+  "private": true,
+  "description": "Dev tooling for the GitHub Workflows Copilot canvas extension. The extension itself lives in workflow-runner/ and has no npm dependencies.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "check": "for f in workflow-runner/extension.mjs workflow-runner/src/*.mjs workflow-runner/ui/*.js; do node --check \"$f\" || exit 1; done"
+  }
+}
