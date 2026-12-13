@@ -9,7 +9,7 @@ A Copilot canvas extension that brings a GitHub Actions-style workflow runner an
 - Dispatch `workflow_dispatch` workflows with a form generated from the workflow's inputs.
 - **Debug panel** (bug icon in the header, or `Ctrl/⌘+Shift+D`): a DevTools-style network tab listing every `gh api` call the canvas makes, with timing, status, size and the equivalent `gh` command.
 - Resizable, collapsible sidebar; layout is remembered.
-- Trigger badges (PR, Push, Cron, Manual, Reusable) beside each workflow, read from its `on:` block.
+- Trigger filter (PR, Push, Cron, Manual, Reusable) at the top of the workflow list, read from each workflow's `on:` block; hover a workflow to see its triggers.
 
 Built with vanilla JavaScript and [Web Awesome](https://webawesome.com) (vendored, no CDN or build step). All GitHub access goes through your local, authenticated [GitHub CLI](https://cli.github.com).
 

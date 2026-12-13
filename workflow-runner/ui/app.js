@@ -23,6 +23,7 @@ const state = {
     recentRepos: [],
     workflows: [],
     triggers: {},
+    triggerFilter: "",
     workflowId: null,
     runId: null,
     filters: { status: "", branch: "", event: "", actor: "" },
@@ -165,11 +166,12 @@ async function loadWorkflows(initiator) {
         return;
     }
     state.triggers = {};
+    state.triggerFilter = "";
     renderSidebar();
     loadTriggers(state.repo, initiator);
 }
 
-// Trigger badges are a nice-to-have: load them after the sidebar and ignore failures.
+// Trigger filters are a nice-to-have: load them after the sidebar and ignore failures.
 async function loadTriggers(repo, initiator) {
     try {
         const { triggers } = await api.get("/api/workflow-triggers", { repo }, initiator);
@@ -177,24 +179,21 @@ async function loadTriggers(repo, initiator) {
         state.triggers = triggers;
         renderSidebar();
     } catch {
-        // Leave the sidebar without badges.
+        // Leave the sidebar without trigger filters.
     }
 }
 
 const TRIGGER_LABELS = [
-    [["pull_request", "pull_request_target"], "PR", "Runs on pull requests", "pr"],
+    [["pull_request", "pull_request_target"], "PR", "Runs on pull requests"],
     [["push"], "Push", "Runs on push"],
-    [["schedule"], "Cron", "Runs on a schedule", "cron"],
+    [["schedule"], "Cron", "Runs on a schedule"],
     [["workflow_dispatch"], "Manual", "Can be run manually"],
     [["workflow_call"], "Reusable", "Called by other workflows"],
 ];
 
-function triggerBadges(workflow) {
-    const events = state.triggers[workflow.path];
-    if (!events?.length) return null;
-    return TRIGGER_LABELS
-        .filter(([keys]) => keys.some((key) => events.includes(key)))
-        .map(([, label, title, kind]) => h("span", { class: ["trigger-badge", kind && `trigger-${kind}`], title }, label));
+function workflowTriggerLabels(workflow) {
+    const events = state.triggers[workflow.path] ?? [];
+    return TRIGGER_LABELS.filter(([keys]) => keys.some((key) => events.includes(key)));
 }
 
 function renderSidebar() {
@@ -202,22 +201,38 @@ function renderSidebar() {
         class: ["nav-item", state.workflowId === workflowId && !state.runId && "active", extra?.disabled && "disabled"],
         title: extra?.title ?? label,
         "on:click": () => showWorkflow(workflowId),
-    }, extra?.icon ?? null, h("span", { class: "nav-label" }, label), extra?.badges ?? null, extra?.disabled ? h("wa-badge", { variant: "neutral", appearance: "outlined" }, "Disabled") : null);
+    }, extra?.icon ?? null, h("span", { class: "nav-label" }, label), extra?.disabled ? h("wa-badge", { variant: "neutral", appearance: "outlined" }, "Disabled") : null);
 
     const workflowItem = (wf) => {
         const events = state.triggers[wf.path];
         const title = events?.length ? `${wf.path}\non: ${events.join(", ")}` : wf.path;
-        return item(wf.name, wf.id, { disabled: wf.state !== "active", title, badges: triggerBadges(wf) });
+        return item(wf.name, wf.id, { disabled: wf.state !== "active", title });
     };
-    const groups = groupWorkflows(state.workflows);
+    const available = TRIGGER_LABELS.filter((entry) => state.workflows.some((wf) => workflowTriggerLabels(wf).includes(entry)));
+    if (state.triggerFilter && !available.some(([, label]) => label === state.triggerFilter)) state.triggerFilter = "";
+    const matches = (wf) => !state.triggerFilter || workflowTriggerLabels(wf).some(([, label]) => label === state.triggerFilter);
+    const all = groupWorkflows(state.workflows);
+    const groups = { repository: all.repository.filter(matches), managed: all.managed.filter(matches) };
+
+    const chip = (label, title) => h("button", {
+        class: ["trigger-badge", "trigger-chip", state.triggerFilter === label && "active"],
+        title: state.triggerFilter === label ? "Show all workflows" : `Only show workflows that ${title.toLowerCase().replace(/^runs/, "run").replace(/^can be/, "can be").replace(/^called/, "are called")}`,
+        "aria-pressed": String(state.triggerFilter === label),
+        "on:click": () => { state.triggerFilter = state.triggerFilter === label ? "" : label; renderSidebar(); },
+    }, label);
+    const chips = available.length > 1
+        ? h("div", { class: ["trigger-filter", state.triggerFilter && "filtering"], role: "group", "aria-label": "Filter workflows by trigger" },
+            available.map(([, label, title]) => chip(label, title)))
+        : null;
 
     replace(sidebar,
         item("All workflows", null, { icon: sidebarIcon(SIDEBAR_ICONS.play) }),
         h("hr", { class: "sidebar-divider" }),
         h("div", { class: "sidebar-section" }, sidebarIcon(SIDEBAR_ICONS.workflow), "Workflows"),
+        chips,
         groups.repository.length
             ? groups.repository.map(workflowItem)
-            : h("p", { class: "muted small" }, "No workflows found."),
+            : h("p", { class: "muted small" }, state.triggerFilter ? `No ${state.triggerFilter} workflows.` : "No workflows found."),
         groups.managed.length ? [
             h("div", { class: "sidebar-section", title: "Workflows run by GitHub features such as Copilot, Dependabot, CodeQL and Pages" }, sidebarIcon(SIDEBAR_ICONS.github), "Managed by GitHub"),
             groups.managed.map(workflowItem),

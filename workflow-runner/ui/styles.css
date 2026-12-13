@@ -260,9 +260,12 @@ body.resizing-sidebar .splitter::before {
     line-height: 16px;
     color: var(--text-color-muted, var(--wa-color-text-quiet));
 }
-.trigger-badge.trigger-pr { background: #8250df; border-color: #8250df; color: #fff; }
-.trigger-badge.trigger-cron { background: #9a6700; border-color: #9a6700; color: #fff; }
-.nav-item .trigger-badge + .trigger-badge { margin-left: -4px; }
+.trigger-filter { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 12px 8px; }
+.trigger-chip { cursor: pointer; font: inherit; font-size: 10px; font-weight: 500; line-height: 16px; height: 18px; min-height: 0; margin: 0; background: transparent; }
+.trigger-filter.filtering .trigger-chip:not(.active) { opacity: 0.5; }
+.trigger-chip:hover { opacity: 1 !important; border-color: var(--text-color-muted, #59636e); }
+.trigger-chip.active { background: var(--text-color-default, #1f2328); border-color: var(--text-color-default, #1f2328); color: var(--background-color-default, #fff); }
+.trigger-chip:focus-visible { outline: 2px solid var(--color-focus-outline, #0969da); outline-offset: 1px; }
 
 .main { overflow: auto; padding: var(--gap) 24px 32px; outline: none; }
 
