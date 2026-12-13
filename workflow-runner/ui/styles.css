@@ -306,14 +306,15 @@ body.debug-open .layout { padding-bottom: 0; }
 
 .file-dialog { --width: min(1200px, 94vw); }
 .file-dialog::part(header) { padding-block: 12px; }
-.file-dialog::part(body) { padding: 0; display: flex; }
+.file-dialog::part(dialog) { height: calc(100dvh - 32px); max-height: calc(100dvh - 32px); margin-block: 16px; display: flex; flex-direction: column; }
+.file-dialog::part(body) { padding: 0; display: flex; flex: 1 1 auto; min-height: 0; }
 .fv-title { display: flex; align-items: center; gap: 4px; font-size: 14px; min-width: 0; }
 .fv-title .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 4px; }
 .fv-title wa-button::part(base) { width: 28px; height: 28px; min-height: 0; padding: 0; }
 .fv-title wa-button::part(label) { display: flex; padding: 0; }
 .fv-body {
     display: grid; grid-template-columns: 280px minmax(0, 1fr); width: 100%;
-    height: min(72vh, 760px);
+    height: 100%; min-height: 0;
     border-top: 1px solid var(--border-color-default, var(--wa-color-surface-border));
 }
 .fv-loading { padding: 24px; grid-column: 1 / -1; }
