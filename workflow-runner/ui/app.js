@@ -2,11 +2,14 @@
 import { api, openEvents } from "./api.js";
 import { createDebugPanel } from "./debug.js";
 import { openDispatchDialog } from "./dispatch.js";
+import { copyIcon, copyText, externalIcon, openWorkflowFile, shortPath } from "./file-viewer.js";
 import { between, debounce, formatDuration, h, relativeTime, replace, svg } from "./dom.js";
 import { renderLog } from "./logs.js";
+import { createRepoPicker } from "./repo-picker.js";
 import { createSplitter } from "./splitter.js";
 import { isActive, statusIcon, statusLabel } from "./status.js";
 import { syncTheme } from "./theme.js";
+import { groupWorkflows, isManagedWorkflow } from "./workflow-groups.js";
 
 syncTheme();
 
@@ -19,6 +22,8 @@ const state = {
     repoInfo: null,
     recentRepos: [],
     workflows: [],
+    triggers: {},
+    triggerFilter: "",
     workflowId: null,
     runId: null,
     filters: { status: "", branch: "", event: "", actor: "" },
@@ -32,15 +37,25 @@ let renderToken = 0;
 
 // ---------- Shell ----------
 
-const repoButton = h("wa-button", { appearance: "plain", size: "s", class: "repo-button", "with-caret": true, "on:click": () => openRepoPicker() }, "Select repository");
-const refreshButton = h("wa-button", { appearance: "outlined", size: "s", title: "Refresh", "on:click": () => refresh("refresh button") }, "↻ Refresh");
-const debugBadge = h("span", { class: "debug-badge", hidden: true });
+const repoPicker = createRepoPicker({
+    onChoose: async (repo) => (await setRepo(repo)) && renderMain("repo switch"),
+    getRecent: () => state.recentRepos,
+    notify: (message, variant) => notify(message, variant),
+});
+const refreshButton = h("wa-button", {
+    appearance: "plain", size: "s", class: "icon-button", title: "Refresh", "aria-label": "Refresh",
+    "on:click": () => refresh("refresh button"),
+}, svg("0 0 16 16", [
+    { d: "M13.25 8a5.25 5.25 0 1 1-1.54-3.71", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round" },
+    { d: "M13.5 2.25v3h-3", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" },
+], { size: 18 }));
+const debugBadge = h("span", { class: "menu-badge", hidden: true, "aria-hidden": "true" });
 const debugButton = h("wa-button", {
-    appearance: "outlined",
-    size: "s",
-    title: "Toggle network debug panel (Ctrl/⌘+Shift+D)",
-    "on:click": () => debug.toggle(),
-}, "Debug", debugBadge);
+    appearance: "plain", size: "s", class: "icon-button debug-button", title: "Network debug (Ctrl/⌘+Shift+D)", "aria-label": "Network debug",
+    "aria-pressed": "false", "on:click": () => { debug.toggle(); syncDebugButton(); },
+}, svg("0 0 16 16", [
+    { d: "M4.72.22a.75.75 0 0 1 1.06 0l1 .999a3.488 3.488 0 0 1 2.441 0l.999-1a.748.748 0 0 1 1.265.332.75.75 0 0 1-.205.729l-.775.776c.616.63.995 1.493.995 2.444v.327c0 .1-.009.197-.025.292.408.14.764.392 1.029.722l1.968-.787a.75.75 0 0 1 .556 1.392L13 7.258V9h2.25a.75.75 0 0 1 0 1.5H13v.5c0 .409-.049.806-.141 1.186l2.17.868a.75.75 0 0 1-.557 1.392l-2.184-.873A4.997 4.997 0 0 1 8 16a4.997 4.997 0 0 1-4.288-2.427l-2.183.873a.75.75 0 0 1-.558-1.392l2.17-.868A5.036 5.036 0 0 1 3 11v-.5H.75a.75.75 0 0 1 0-1.5H3V7.258L.971 6.446a.75.75 0 0 1 .558-1.392l1.967.787c.265-.33.62-.583 1.03-.722a1.677 1.677 0 0 1-.026-.292V4.5c0-.951.38-1.814.995-2.444L4.72 1.28a.75.75 0 0 1 0-1.06Zm.53 6.28a.75.75 0 0 0-.75.75V11a3.5 3.5 0 1 0 7 0V7.25a.75.75 0 0 0-.75-.75ZM6.173 5h3.654A.172.172 0 0 0 10 4.827V4.5a2 2 0 1 0-4 0v.327c0 .096.077.173.173.173Z", fill: "currentColor" },
+], { size: 18 }), debugBadge);
 
 const sidebar = h("nav", { class: "sidebar", "aria-label": "Workflows" });
 const main = h("main", { class: "main", tabindex: "-1" });
@@ -53,20 +68,23 @@ layout.append(splitter.element);
 replace(document.body,
     h("header", { class: "topbar" },
         h("span", { class: "brand" }, playIcon(), "Actions"),
-        repoButton,
+        repoPicker.element,
         h("span", { class: "spacer" }),
         refreshButton,
         debugButton,
     ),
+    repoPicker.popover,
     layout,
     dock,
     toasts,
 );
 
 const debug = createDebugPanel(dock);
-document.addEventListener("debug-visibility", () => debugButton.setAttribute("appearance", "outlined"));
-const syncDebugButton = () => debugButton.setAttribute("appearance", debug.visible ? "filled" : "outlined");
-debugButton.addEventListener("click", () => setTimeout(syncDebugButton));
+const syncDebugButton = () => {
+    debugButton.classList.toggle("active", debug.visible);
+    debugButton.setAttribute("aria-pressed", String(debug.visible));
+};
+document.addEventListener("debug-visibility", () => setTimeout(syncDebugButton));
 
 document.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "d") {
@@ -129,7 +147,7 @@ async function setRepo(repo, initiator = "repo switch") {
         replace(main, errorBlock(error, () => setRepo(repo, initiator)));
         return false;
     }
-    replace(repoButton, state.repo);
+    repoPicker.setRepo(state.repo);
     state.workflowId = null;
     state.runId = null;
     state.page = 1;
@@ -147,13 +165,35 @@ async function loadWorkflows(initiator) {
         replace(sidebar, errorBlock(error, () => loadWorkflows("retry")));
         return;
     }
+    state.triggers = {};
+    state.triggerFilter = "";
     renderSidebar();
+    loadTriggers(state.repo, initiator);
 }
 
-// Active workflows first; disabled ones sink to the bottom, keeping API order otherwise.
-function sortWorkflows(workflows) {
-    const active = workflows.filter((wf) => wf.state === "active");
-    return [...active, ...workflows.filter((wf) => wf.state !== "active")];
+// Trigger filters are a nice-to-have: load them after the sidebar and ignore failures.
+async function loadTriggers(repo, initiator) {
+    try {
+        const { triggers } = await api.get("/api/workflow-triggers", { repo }, initiator);
+        if (state.repo !== repo) return;
+        state.triggers = triggers;
+        renderSidebar();
+    } catch {
+        // Leave the sidebar without trigger filters.
+    }
+}
+
+const TRIGGER_LABELS = [
+    [["pull_request", "pull_request_target"], "PR", "Runs on pull requests"],
+    [["push"], "Push", "Runs on push"],
+    [["schedule"], "Cron", "Runs on a schedule"],
+    [["workflow_dispatch"], "Manual", "Can be run manually"],
+    [["workflow_call"], "Reusable", "Called by other workflows"],
+];
+
+function workflowTriggerLabels(workflow) {
+    const events = state.triggers[workflow.path] ?? [];
+    return TRIGGER_LABELS.filter(([keys]) => keys.some((key) => events.includes(key)));
 }
 
 function renderSidebar() {
@@ -161,16 +201,54 @@ function renderSidebar() {
         class: ["nav-item", state.workflowId === workflowId && !state.runId && "active", extra?.disabled && "disabled"],
         title: extra?.title ?? label,
         "on:click": () => showWorkflow(workflowId),
-    }, h("span", { class: "nav-label" }, label), extra?.disabled ? h("wa-badge", { variant: "neutral", appearance: "outlined" }, "Disabled") : null);
+    }, extra?.icon ?? null, h("span", { class: "nav-label" }, label), extra?.disabled ? h("wa-badge", { variant: "neutral", appearance: "outlined" }, "Disabled") : null);
+
+    const workflowItem = (wf) => {
+        const events = state.triggers[wf.path];
+        const title = events?.length ? `${wf.path}\non: ${events.join(", ")}` : wf.path;
+        return item(wf.name, wf.id, { disabled: wf.state !== "active", title });
+    };
+    const available = TRIGGER_LABELS.filter((entry) => state.workflows.some((wf) => workflowTriggerLabels(wf).includes(entry)));
+    if (state.triggerFilter && !available.some(([, label]) => label === state.triggerFilter)) state.triggerFilter = "";
+    const matches = (wf) => !state.triggerFilter || workflowTriggerLabels(wf).some(([, label]) => label === state.triggerFilter);
+    const all = groupWorkflows(state.workflows);
+    const groups = { repository: all.repository.filter(matches), managed: all.managed.filter(matches) };
+
+    const chip = (label, title) => h("button", {
+        class: ["trigger-badge", "trigger-chip", state.triggerFilter === label && "active"],
+        title: state.triggerFilter === label ? "Show all workflows" : `Only show workflows that ${title.toLowerCase().replace(/^runs/, "run").replace(/^can be/, "can be").replace(/^called/, "are called")}`,
+        "aria-pressed": String(state.triggerFilter === label),
+        "on:click": () => { state.triggerFilter = state.triggerFilter === label ? "" : label; renderSidebar(); },
+    }, label);
+    const chips = available.length > 1
+        ? h("div", { class: ["trigger-filter", state.triggerFilter && "filtering"], role: "group", "aria-label": "Filter workflows by trigger" },
+            available.map(([, label, title]) => chip(label, title)))
+        : null;
 
     replace(sidebar,
-        h("div", { class: "sidebar-head" }, h("h2", {}, "Actions")),
-        item("All workflows", null),
-        h("div", { class: "sidebar-section" }, "Workflows"),
-        state.workflows.length
-            ? sortWorkflows(state.workflows).map((wf) => item(wf.name, wf.id, { disabled: wf.state !== "active", title: wf.path }))
-            : h("p", { class: "muted small" }, "No workflows found."),
+        item("All workflows", null, { icon: sidebarIcon(SIDEBAR_ICONS.play) }),
+        h("hr", { class: "sidebar-divider" }),
+        h("div", { class: "sidebar-section" }, sidebarIcon(SIDEBAR_ICONS.workflow), "Workflows"),
+        chips,
+        groups.repository.length
+            ? groups.repository.map(workflowItem)
+            : h("p", { class: "muted small" }, state.triggerFilter ? `No ${state.triggerFilter} workflows.` : "No workflows found."),
+        groups.managed.length ? [
+            h("div", { class: "sidebar-section", title: "Workflows run by GitHub features such as Copilot, Dependabot, CodeQL and Pages" }, sidebarIcon(SIDEBAR_ICONS.github), "Managed by GitHub"),
+            groups.managed.map(workflowItem),
+        ] : null,
     );
+}
+
+// GitHub octicons (MIT): play, workflow, mark-github.
+const SIDEBAR_ICONS = {
+    play: "M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm4.879-2.773 4.264 2.559a.25.25 0 0 1 0 .428l-4.264 2.559A.25.25 0 0 1 6 10.559V5.442a.25.25 0 0 1 .379-.215Z",
+    workflow: "M0 1.75C0 .784.784 0 1.75 0h3.5C6.216 0 7 .784 7 1.75v3.5A1.75 1.75 0 0 1 5.25 7H4v4a1 1 0 0 0 1 1h4v-1.25C9 9.784 9.784 9 10.75 9h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 14.25 16h-3.5A1.75 1.75 0 0 1 9 14.25v-.75H5A2.5 2.5 0 0 1 2.5 11V7h-.75A1.75 1.75 0 0 1 0 5.25Zm1.75-.25a.25.25 0 0 0-.25.25v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25Zm9 9a.25.25 0 0 0-.25.25v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25Z",
+    github: "M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z",
+};
+
+function sidebarIcon(d) {
+    return svg("0 0 16 16", [{ d, fill: "currentColor" }], { size: 16, className: "sidebar-icon" });
 }
 
 function showWorkflow(workflowId, initiator = "sidebar") {
@@ -205,7 +283,7 @@ async function renderMain(initiator, { quiet = false } = {}) {
         replace(main, h("div", { class: "blank" },
             h("h2", {}, "No repository selected"),
             h("p", { class: "muted" }, "Pick a repository to view its workflows and runs."),
-            h("wa-button", { variant: "brand", "on:click": () => openRepoPicker() }, "Select repository")));
+            h("wa-button", { variant: "brand", "on:click": () => repoPicker.open() }, "Select repository")));
         return;
     }
     if (state.runId) return renderRun(token, initiator, quiet);
@@ -237,9 +315,9 @@ async function renderRuns(token, initiator, quiet) {
     const header = h("div", { class: "page-head" },
         h("div", {},
             h("h1", {}, workflow ? workflow.name : "All workflows"),
-            workflow ? h("a", { class: "muted mono small", href: githubUrl(`blob/HEAD/${workflow.path}`), target: "_blank", rel: "noreferrer" }, workflow.path) : null,
+            workflow ? workflowPathLine(workflow) : null,
         ),
-        workflow && workflow.state === "active"
+        workflow && workflow.state === "active" && !isManagedWorkflow(workflow)
             ? h("wa-button", { size: "s", appearance: "outlined", "with-caret": true, "on:click": () => openDispatchDialog({
                 repo: state.repo,
                 workflow,
@@ -334,6 +412,43 @@ function eventLabel(event) {
     return labels[event] ?? event;
 }
 
+function workflowPathLine(workflow) {
+    if (isManagedWorkflow(workflow)) return managedConfigLine(workflow);
+    return filePathLine(workflow, workflow.path);
+}
+
+function filePathLine(workflow, filePath, prefix) {
+    const repoPath = `${state.repo}/${filePath}`;
+    return h("div", { class: "path-line" },
+        prefix ?? null,
+        h("button", { class: "path-link mono small", type: "button", title: `View ${filePath}`, "on:click": () => openWorkflowFile({ repo: state.repo, workflow, filePath, notify }) }, shortPath(filePath)),
+        h("button", { class: "icon-btn", type: "button", title: `Copy ${repoPath}`, "aria-label": "Copy repository path", "on:click": async () => {
+            notify((await copyText(repoPath)) ? `Copied ${repoPath}` : "Copy failed");
+        } }, copyIcon()),
+        h("a", { class: "icon-btn", href: githubUrl(`blob/HEAD/${filePath}`), target: "_blank", rel: "noreferrer", title: "View on GitHub", "aria-label": "View on GitHub" }, externalIcon()),
+    );
+}
+
+// Managed workflows have no YAML; link the repository config that drives them, if any.
+const managedConfigCache = new Map();
+
+function managedConfigLine(workflow) {
+    const line = h("div", { class: "path-line" }, h("span", { class: "muted small" }, "Managed by GitHub"));
+    const key = `${state.repo}#${workflow.id}`;
+    const repo = state.repo;
+    if (!managedConfigCache.has(key)) {
+        managedConfigCache.set(key, api.get("/api/workflow-config", { repo, workflow: workflow.id }, "workflow config")
+            .catch(() => ({ path: null })));
+    }
+    managedConfigCache.get(key).then((config) => {
+        if (!line.isConnected || state.repo !== repo) return;
+        line.replaceWith(config.path
+            ? filePathLine(workflow, config.path, h("span", { class: "muted small" }, "Managed by GitHub · configured in"))
+            : h("div", { class: "path-line" }, h("span", { class: "muted small", title: workflow.path }, "Managed by GitHub · no configuration file in this repository")));
+    });
+    return line;
+}
+
 function githubUrl(suffix) {
     return `https://github.com/${state.repo}/${suffix}`;
 }
@@ -390,11 +505,13 @@ async function renderRun(token, initiator, quiet) {
             h("div", { class: "run-heading" },
                 statusIcon(run.status, run.conclusion, 24),
                 h("div", {},
-                    h("h1", {}, run.displayTitle || run.name, h("span", { class: "muted" }, ` #${run.runNumber}`)),
+                    h("div", { class: "run-title-line" },
+                        h("h1", {}, run.displayTitle || run.name, h("span", { class: "muted" }, ` #${run.runNumber}`)),
+                        h("a", { class: "icon-btn", href: run.htmlUrl, target: "_blank", rel: "noreferrer", title: "Open on GitHub", "aria-label": "Open on GitHub" }, externalIcon()),
+                    ),
                     h("div", { class: "muted small" }, run.name, run.runAttempt > 1 ? ` · attempt ${run.runAttempt}` : ""),
                 ),
             ),
-            h("wa-button", { size: "s", appearance: "outlined", href: run.htmlUrl, target: "_blank" }, "Open on GitHub ↗"),
         ),
         summary,
         h("div", { class: "run-body" }, jobList, jobPane),
@@ -479,52 +596,6 @@ function paintLog(logBox) {
     else logBox.scrollTop = restore.top;
 }
 
-// ---------- Repository picker ----------
-
-async function openRepoPicker() {
-    const input = h("wa-input", { placeholder: "owner/name", label: "Repository", value: state.repo ?? "", autofocus: true });
-    const list = h("div", { class: "repo-list" }, loading("Loading your repositories…"));
-    const go = h("wa-button", { slot: "footer", variant: "brand" }, "Open");
-    const dialog = h("wa-dialog", { label: "Switch repository", "light-dismiss": true },
-        input, list,
-        h("wa-button", { slot: "footer", appearance: "plain", "data-dialog": "close" }, "Cancel"), go);
-    dialog.addEventListener("wa-after-hide", (event) => event.target === dialog && dialog.remove());
-    document.body.append(dialog);
-    requestAnimationFrame(() => (dialog.open = true));
-
-    const choose = async (repo) => {
-        const value = (repo ?? "").trim();
-        if (!/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(value)) {
-            notify("Enter a repository as owner/name.", "warning");
-            return;
-        }
-        dialog.open = false;
-        if (await setRepo(value)) renderMain("repo switch");
-    };
-    go.addEventListener("click", () => choose(input.value));
-    input.addEventListener("keydown", (event) => event.key === "Enter" && choose(input.value));
-
-    let repos = [];
-    const paint = () => {
-        const needle = (input.value ?? "").toLowerCase();
-        const recent = state.recentRepos.filter((r) => r.toLowerCase().includes(needle));
-        const others = repos.filter((r) => !state.recentRepos.includes(r.fullName) && r.fullName.toLowerCase().includes(needle)).slice(0, 50);
-        const option = (name, extra) => h("button", { class: "repo-option", "on:click": () => choose(name) }, h("span", {}, name), extra);
-        replace(list,
-            recent.length ? [h("div", { class: "sidebar-section" }, "Recent"), recent.map((name) => option(name))] : null,
-            others.length ? [h("div", { class: "sidebar-section" }, "Your repositories"), others.map((r) => option(r.fullName, r.private ? h("wa-badge", { variant: "neutral", appearance: "outlined" }, "Private") : null))] : null,
-            !recent.length && !others.length ? h("p", { class: "muted small" }, "No matches. Press Enter to open the typed repository.") : null,
-        );
-    };
-    input.addEventListener("input", paint);
-    try {
-        repos = (await api.get("/api/repos", {}, "repo picker")).repos;
-    } catch (error) {
-        list.prepend(errorBlock(error));
-    }
-    paint();
-}
-
 // ---------- Agent commands & debug stream ----------
 
 openEvents({
@@ -532,7 +603,6 @@ openEvents({
         debug.onEvent(event);
         const pending = debug.pendingCount();
         debugBadge.hidden = pending === 0;
-        debugBadge.textContent = String(pending);
     },
     command: async (command) => {
         if (command.repo && command.repo !== state.repo && !(await setRepo(command.repo, "agent"))) return;
@@ -554,10 +624,11 @@ openEvents({
     }
     state.recentRepos = context.recentRepos ?? [];
     splitter.restore(context.layout);
+    repoPicker.refresh();
     if (!context.repo) {
         replace(sidebar);
         renderMain("boot");
-        openRepoPicker();
+        repoPicker.open();
         return;
     }
     if (!(await setRepo(context.repo, "boot"))) return;

@@ -5,9 +5,11 @@ A Copilot canvas extension that brings a GitHub Actions-style workflow runner an
 - Browse workflows and runs with the familiar Actions layout (disabled workflows sort to the bottom).
 - Filter runs by event, status, branch and actor.
 - Open a run to see jobs, steps and collapsible job logs.
+- **Workflow file viewer**: click a workflow's path to view its YAML with syntax highlighting and line numbers, plus a collapsible document outline on the left (triggers, permissions, env, jobs and their steps) that jumps to and highlights each section. Copy the `owner/repo/path` or open the file on GitHub.
 - Dispatch `workflow_dispatch` workflows with a form generated from the workflow's inputs.
-- **Debug panel** (`Ctrl/⌘+Shift+D`): a DevTools-style network tab listing every `gh api` call the canvas makes, with timing, status, size and the equivalent `gh` command.
+- **Debug panel** (bug icon in the header, or `Ctrl/⌘+Shift+D`): a DevTools-style network tab listing every `gh api` call the canvas makes, with timing, status, size and the equivalent `gh` command.
 - Resizable, collapsible sidebar; layout is remembered.
+- Trigger filter (PR, Push, Cron, Manual, Reusable) at the top of the workflow list, read from each workflow's `on:` block; hover a workflow to see its triggers.
 
 Built with vanilla JavaScript and [Web Awesome](https://webawesome.com) (vendored, no CDN or build step). All GitHub access goes through your local, authenticated [GitHub CLI](https://cli.github.com).
 
@@ -28,7 +30,7 @@ Manual install: copy the `workflow-runner/` folder to `~/.copilot/extensions/wor
 
 ## Usage
 
-Open the **GitHub Workflows** canvas from the canvas picker, or ask Copilot to "open the GitHub Workflows canvas". It defaults to the session's repository; use the repository picker in the header to switch.
+Open the **GitHub Workflows** canvas from the canvas picker, or ask Copilot to "open the GitHub Workflows canvas". It defaults to the session's repository; use the `owner / repo ▾` switcher in the header to search your repositories (listed via `gh api user/repos`, cached in `sessionStorage` and refreshed on each page load).
 
 Agent actions: `get_view`, `show_workflow`, `show_run`, `refresh` and `get_debug_log` (see `workflow-runner/extension.json`).
 

@@ -2,7 +2,8 @@
 // here before they are placed into a REST path or query string.
 
 import { ghApi, GhError } from "./github.mjs";
-import { parseDispatchInputs } from "./workflow-inputs.mjs";
+import { parseDispatchInputs, parseTriggers } from "./workflow-inputs.mjs";
+import { buildWorkflowOutline } from "./workflow-outline.mjs";
 
 const RUN_STATUSES = new Set([
     "completed", "action_required", "cancelled", "failure", "neutral", "skipped", "stale", "success",
@@ -190,6 +191,111 @@ export async function getJobLog(repo, jobId, { initiator } = {}) {
     return { available: true, truncated: true, text: tail.slice(tail.indexOf("\n") + 1) };
 }
 
+/** Validate a repository workflow file path and return it URL-encoded per segment. */
+function workflowFilePath(filePath, action) {
+    if (!/^\.github\/workflows\/[\w./-]+\.ya?ml$/.test(filePath) || filePath.includes("..")) {
+        throw new ValidationError(`This workflow is not defined by a repository workflow file and ${action}.`);
+    }
+    return filePath.split("/").map(encodeURIComponent).join("/");
+}
+
+// GitHub-managed (dynamic/) workflows have no YAML of their own, but some are
+// driven by a configuration file in the repository.
+const MANAGED_CONFIG_FILES = [
+    [/^dynamic\/dependabot\//, [".github/dependabot.yml", ".github/dependabot.yaml"]],
+    [/^dynamic\/copilot-swe-agent\//, [".github/workflows/copilot-setup-steps.yml", ".github/workflows/copilot-setup-steps.yaml"]],
+];
+
+export function managedConfigCandidates(workflowPath) {
+    const match = MANAGED_CONFIG_FILES.find(([pattern]) => pattern.test(String(workflowPath ?? "")));
+    return match ? [...match[1]] : [];
+}
+
+async function fetchFile(repoPath, filePath, ref, initiator) {
+    const encoded = filePath.split("/").map(encodeURIComponent).join("/");
+    try {
+        return await ghApi(`repos/${repoPath}/contents/${encoded}${query({ ref })}`, { initiator });
+    } catch (error) {
+        if (error instanceof GhError && error.status === 404) return null;
+        throw error;
+    }
+}
+
+async function resolveWorkflowSource(repoPath, workflow, ref, initiator) {
+    const workflowPath = String(workflow.path ?? "");
+    const candidates = managedConfigCandidates(workflowPath);
+    if (!candidates.length) {
+        const filePath = workflowPath;
+        workflowFilePath(filePath, "has no file to show");
+        return { filePath, managed: false, content: await fetchFile(repoPath, filePath, ref, initiator) };
+    }
+    for (const filePath of candidates) {
+        const content = await fetchFile(repoPath, filePath, ref, initiator);
+        if (content) return { filePath, managed: true, content };
+    }
+    return { filePath: null, managed: true, content: null };
+}
+
+const TRIGGERS_QUERY = `query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    object(expression: "HEAD:.github/workflows") {
+      ... on Tree { entries { path object { ... on Blob { text } } } }
+    }
+  }
+}`;
+
+// Reads every workflow file in one GraphQL call and returns { [path]: events[] }.
+export async function getWorkflowTriggers(repo, { initiator } = {}) {
+    const path = validateRepo(repo);
+    const [owner, name] = path.split("/");
+    const data = await ghApi("graphql", { method: "POST", body: { query: TRIGGERS_QUERY, variables: { owner, name } }, initiator });
+    const triggers = {};
+    for (const entry of data?.data?.repository?.object?.entries ?? []) {
+        if (/\.ya?ml$/.test(entry.path) && typeof entry.object?.text === "string") {
+            triggers[entry.path] = parseTriggers(entry.object.text);
+        }
+    }
+    return { triggers };
+}
+
+export async function getWorkflowConfig(repo, workflowId, { initiator } = {}) {
+    const path = validateRepo(repo);
+    const id = validateId(workflowId, "Workflow");
+    const workflow = await ghApi(`repos/${path}/actions/workflows/${id}`, { initiator });
+    const workflowPath = String(workflow.path ?? "");
+    if (!managedConfigCandidates(workflowPath).length) return { path: null, htmlUrl: null };
+    const { filePath, content } = await resolveWorkflowSource(path, workflow, undefined, initiator);
+    return { path: filePath, htmlUrl: content?.html_url ?? null };
+}
+
+export async function getWorkflowFile(repo, workflowId, ref, { initiator } = {}) {
+    const path = validateRepo(repo);
+    const id = validateId(workflowId, "Workflow");
+    const selectedRef = ref ? validateRef(ref) : undefined;
+    const workflow = await ghApi(`repos/${path}/actions/workflows/${id}`, { initiator });
+    const { filePath, managed, content } = await resolveWorkflowSource(path, workflow, selectedRef, initiator);
+    if (!content) {
+        throw new ValidationError(managed
+            ? "This GitHub-managed workflow has no configuration file in this repository."
+            : "The workflow file was not found.");
+    }
+    if (content.type !== "file" || content.encoding !== "base64") {
+        throw new ValidationError("The workflow file is too large or not a regular file.");
+    }
+    const source = Buffer.from(String(content.content ?? ""), "base64").toString("utf8");
+    return {
+        workflow: { id: workflow.id, name: workflow.name, path: String(workflow.path ?? ""), state: workflow.state },
+        filePath,
+        managed,
+        ref: selectedRef ?? null,
+        sha: content.sha,
+        size: content.size,
+        htmlUrl: content.html_url,
+        source,
+        ...buildWorkflowOutline(source, { filePath, risks: !/(^|\/)dependabot\.ya?ml$/.test(filePath) }),
+    };
+}
+
 export async function getDispatchForm(repo, workflowId, ref, { initiator } = {}) {
     const path = validateRepo(repo);
     const id = validateId(workflowId, "Workflow");
@@ -200,10 +306,7 @@ export async function getDispatchForm(repo, workflowId, ref, { initiator } = {})
     ]);
     const selectedRef = ref ? validateRef(ref) : repoInfo.default_branch;
     const filePath = String(workflow.path ?? "");
-    if (!/^\.github\/workflows\/[\w./-]+\.ya?ml$/.test(filePath) || filePath.includes("..")) {
-        throw new ValidationError("This workflow is not defined by a repository workflow file and can't be dispatched here.");
-    }
-    const encodedFilePath = filePath.split("/").map(encodeURIComponent).join("/");
+    const encodedFilePath = workflowFilePath(filePath, "can't be dispatched here");
 
     let definition = { dispatchable: false, inputs: [] };
     let message = null;

@@ -55,3 +55,22 @@ export function parseDispatchInputs(source) {
     });
     return { dispatchable: true, inputs };
 }
+
+/**
+ * List the events that trigger a workflow (the keys of its `on:` block).
+ * @param {string} source workflow YAML
+ * @returns {string[]}
+ */
+export function parseTriggers(source) {
+    let doc;
+    try {
+        doc = parse(source, { maxAliasCount: 50 });
+    } catch {
+        return [];
+    }
+    const on = doc?.on ?? doc?.true;
+    if (typeof on === "string") return [on];
+    if (Array.isArray(on)) return on.filter((event) => typeof event === "string");
+    if (on && typeof on === "object") return Object.keys(on);
+    return [];
+}
